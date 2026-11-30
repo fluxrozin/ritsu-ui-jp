@@ -1,0 +1,66 @@
+# プリセット 1。現在の試作そのもの。数値も処理の種類も、ここを複製して次の試行を作る。
+id = "1"
+status = "trial"
+
+[names]
+family_en = "Ritsu UI JP"
+family_ja = "律ゴシック UI"
+ps_prefix = "RitsuUIJP"
+version = "0.1.0"
+revision = 0.100
+
+[sources]
+kanji = "upstream/noto/jp/NotoSansJP-{file}.otf"
+extra_han = "upstream/noto/cjkjp/NotoSansCJKjp-{file}.otf"
+kana_latin = "upstream/mplus/MPLUSU-VF.ttf"
+slashed_zero = "upstream/biz/BIZUDGothic-{master}.ttf"
+
+[[sources.symbol]]
+path = "upstream/noto/sans/NotoSans-VF.ttf"
+wdth = 100
+
+[[sources.symbol]]
+path = "upstream/noto/sans/NotoSansCanadianAboriginal-VF.ttf"
+
+[[sources.symbol]]
+path = "upstream/noto/sans/NotoSansThai-VF.ttf"
+wdth = 100
+
+[metrics]
+kanji_advance_em = 1.0
+hiragana_advance_em = 0.85
+katakana_advance_em = 0.90
+min_sidebearing = 10
+pnum_sidebearing = 40
+upm = 1000
+
+[policy]
+# 対応済みの値だけビルドできる。未知の値は停止する。
+kana_fit = "sidebearing"
+hiragana_overflow = "ink-plus-sidebearing"
+katakana_overflow = "keep-source"
+fullwidth_digits = "em"
+pnum = "same-outline"
+zero = "nearest-static-master"
+zero_bold_from = 700
+overlap = "remove"
+vertical_metrics = "source-line-box"
+vertical_alternates = "base"
+mkmk = "copy-mapped"
+kern = "kept-base-replaced-donor"
+drop_features = ["palt", "halt", "vpal", "vhal"]
+
+[limits]
+hard = 65535
+soft = 60000
+warn = 63000
+
+[curves]
+max_error = 1.0
+
+[digits]
+conflict = "pnum-wins"
+
+[weights]
+present = [100, 300, 350, 400, 500, 700, 900]
+absent = [200, 800]

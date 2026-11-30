@@ -1,0 +1,375 @@
+"""OpenType の機能追加、カーニングの組み直し、名前。"""
+
+from __future__ import annotations
+
+from copy import deepcopy
+
+from fontTools.otlLib.builder import buildLookup, buildPairPosGlyphs, buildSingleSubstSubtable, buildValue
+from fontTools.ttLib.tables import otTables
+
+IGNORE_MARKS = 0x0008
+DROPPED_FEATURES = {"palt", "halt", "vpal", "vhal"}
+
+
+def drop_features(table, tags: set[str]) -> list[str]:
+    if table is None or not hasattr(table, "FeatureList"):
+        return []
+    records = list(table.FeatureList.FeatureRecord)
+    remove = {index for index, record in enumerate(records) if record.FeatureTag in tags}
+    if not remove:
+        return []
+    removed = sorted({records[index].FeatureTag for index in remove})
+    mapping: dict[int, int] = {}
+    kept = []
+    for index, record in enumerate(records):
+        if index in remove:
+            continue
+        mapping[index] = len(kept)
+        kept.append(record)
+    table.FeatureList.FeatureRecord = kept
+    table.FeatureList.FeatureCount = len(kept)
+    for script in table.ScriptList.ScriptRecord:
+        _remap_langsys(script.Script.DefaultLangSys, mapping)
+        for lang in script.Script.LangSysRecord:
+            _remap_langsys(lang.LangSys, mapping)
+    return removed
+
+
+def add_single_subst(font, tag: str, mapping: dict[str, str]) -> None:
+    gsub = font["GSUB"].table
+    lookup = buildLookup([buildSingleSubstSubtable(mapping)], flags=0, table="GSUB")
+    _append_feature(gsub, tag, lookup)
+
+
+def add_kern_pairs(font, pairs: dict[tuple[str, str], int]) -> None:
+    if not pairs:
+        return
+    values = {
+        pair: (buildValue({"XAdvance": advance}), buildValue({}))
+        for pair, advance in sorted(pairs.items())
+    }
+    subtables = buildPairPosGlyphs(values, font.getReverseGlyphMap())
+    lookup = buildLookup(subtables, flags=IGNORE_MARKS, table="GPOS")
+    _append_feature(font["GPOS"].table, "kern", lookup)
+
+
+def extract_kern_pairs(font) -> dict[tuple[str, str], int]:
+    pairs: dict[tuple[str, str], int] = {}
+    if "GPOS" not in font:
+        return pairs
+    table = font["GPOS"].table
+    lookup_ids: list[int] = []
+    for record in table.FeatureList.FeatureRecord:
+        if record.FeatureTag == "kern":
+            lookup_ids.extend(record.Feature.LookupListIndex)
+    for lookup_id in dict.fromkeys(lookup_ids):
+        lookup = table.LookupList.Lookup[lookup_id]
+        subtables = _real_subtables(lookup)
+        for subtable in subtables:
+            if subtable.LookupType != 2:
+                continue
+            if subtable.Format == 1:
+                for index, first in enumerate(subtable.Coverage.glyphs):
+                    for pair in subtable.PairSet[index].PairValueRecord:
+                        advance = _x_advance(pair.Value1) + _x_advance(getattr(pair, "Value2", None))
+                        if advance:
+                            pairs[(first, pair.SecondGlyph)] = advance
+            elif subtable.Format == 2:
+                pairs.update(_class_pairs(subtable))
+    return pairs
+
+
+def glyph_unicode(font) -> dict[str, int]:
+    mapping: dict[str, int] = {}
+    for code, name in (font.getBestCmap() or {}).items():
+        mapping.setdefault(name, code)
+    return mapping
+
+
+def map_pairs_by_unicode(pairs, src_font, dst_font, allowed: set[int]) -> dict[tuple[str, str], int]:
+    src_of = glyph_unicode(src_font)
+    dst_cmap = dst_font.getBestCmap() or {}
+    mapped: dict[tuple[str, str], int] = {}
+    for (first, second), advance in pairs.items():
+        code1 = src_of.get(first)
+        code2 = src_of.get(second)
+        if code1 not in allowed or code2 not in allowed:
+            continue
+        name1 = dst_cmap.get(code1)
+        name2 = dst_cmap.get(code2)
+        if name1 and name2:
+            mapped[(name1, name2)] = advance
+    return mapped
+
+
+def copy_mapped_feature(src, dst, tag: str, table_name: str) -> int:
+    """符号位置で対応するグリフだけで構成された lookup を写す。"""
+    src_table = src[table_name].table
+    dst_table = dst[table_name].table
+    src_cmap = src.getBestCmap() or {}
+    dst_cmap = dst.getBestCmap() or {}
+    name_map = {
+        src_name: dst_cmap[code]
+        for code, src_name in src_cmap.items()
+        if code in dst_cmap
+    }
+    src_names = set(src.getGlyphOrder())
+    copied = 0
+    for record in src_table.FeatureList.FeatureRecord:
+        if record.FeatureTag != tag:
+            continue
+        for lookup_id in record.Feature.LookupListIndex:
+            lookup = src_table.LookupList.Lookup[lookup_id]
+            used = _strings(lookup) & src_names
+            if not used or not used <= set(name_map):
+                continue
+            if not _prepare_mark_filter(src, dst, lookup, name_map):
+                continue
+            cloned = deepcopy(lookup)
+            _rename(cloned, name_map)
+            _append_feature(dst_table, tag, cloned)
+            copied += 1
+    return copied
+
+
+def _prepare_mark_filter(src, dst, lookup, name_map: dict[str, str]) -> bool:
+    """MarkFilteringSet を宛先の GDEF に写し、印のグリフクラスを 3 にする。"""
+    if not (lookup.LookupFlag & 0x0010):
+        return True
+    index = getattr(lookup, "MarkFilteringSet", None)
+    src_gdef = src["GDEF"].table
+    sets = getattr(src_gdef, "MarkGlyphSetsDef", None)
+    if index is None or sets is None or index >= len(sets.Coverage):
+        return False
+    src_class = src_gdef.GlyphClassDef.classDefs
+    mapped: list[tuple[str, int]] = []
+    for name in sets.Coverage[index].glyphs:
+        dest_name = name_map.get(name)
+        if dest_name is None:
+            return False
+        mapped.append((dest_name, int(src_class.get(name, 3))))
+    dst_gdef = dst["GDEF"].table
+    if dst_gdef.Version < 0x00010002:
+        dst_gdef.Version = 0x00010002
+    mark = getattr(dst_gdef, "MarkGlyphSetsDef", None)
+    if mark is None:
+        mark = otTables.MarkGlyphSetsDef()
+        mark.MarkSetTableFormat = 1
+        mark.Coverage = []
+        mark.MarkSetCount = 0
+        dst_gdef.MarkGlyphSetsDef = mark
+    while len(mark.Coverage) <= index:
+        empty = otTables.Coverage()
+        empty.glyphs = []
+        mark.Coverage.append(empty)
+    coverage = otTables.Coverage()
+    coverage.glyphs = [name for name, _ in mapped]
+    mark.Coverage[index] = coverage
+    mark.MarkSetCount = len(mark.Coverage)
+    class_def = dst_gdef.GlyphClassDef
+    for name, glyph_class in mapped:
+        class_def.classDefs[name] = glyph_class
+    return True
+
+
+def set_family_names(font, info: dict, style: str, ribbi: bool) -> None:
+    family = info["family_en"]
+    family_ja = info["family_ja"]
+    version = info["version"]
+    ps_prefix = info["ps_prefix"]
+    legacy_family = family if ribbi else f"{family} {style}"
+    legacy_family_ja = family_ja if ribbi else f"{family_ja} {style}"
+    legacy_style = style if ribbi else "Regular"
+    full = f"{family} {style}"
+    full_ja = f"{family_ja} {style}"
+    ps_name = f"{ps_prefix}-{style}"
+    copyright = info["copyright"]
+    unique = f"{version};RITU;{ps_name}"
+    english = {
+        0: copyright,
+        1: legacy_family,
+        2: legacy_style,
+        3: unique,
+        4: full,
+        5: f"Version {version}",
+        6: ps_name,
+        7: "Ritsu UI JP claims no reserved font name.",
+        8: "Ritsu UI JP Project",
+        9: "Adobe; The M+ FONTS Project; The BIZ UDGothic Project",
+        11: "https://github.com/fluxrozin/ritsu-ui-jp",
+        13: "This Font Software is licensed under the SIL Open Font License, Version 1.1.",
+        14: "https://openfontlicense.org",
+        16: family,
+        17: style,
+    }
+    japanese = {1: legacy_family_ja, 4: full_ja, 16: family_ja, 17: style}
+    name = font["name"]
+    name.names = []
+    for name_id, text in english.items():
+        name.setName(text, name_id, 3, 1, 0x409)
+    for name_id, text in japanese.items():
+        name.setName(text, name_id, 3, 1, 0x411)
+
+
+def apply_style_bits(font, weight_class: int, style: str) -> None:
+    os2 = font["OS/2"]
+    os2.usWeightClass = weight_class
+    os2.fsType = 0
+    os2.achVendID = "RITU"
+    italic = 1 << 0
+    bold = 1 << 5
+    regular = 1 << 6
+    use_typo = 1 << 7
+    selection = os2.fsSelection & ~italic & ~bold & ~regular & ~use_typo
+    if style == "Bold":
+        selection |= bold
+    elif style == "Regular":
+        selection |= regular
+    os2.fsSelection = selection
+    head = font["head"]
+    head.macStyle = 1 if style == "Bold" else 0
+    head.fontRevision = 0.100
+    font["post"].italicAngle = 0
+
+
+def fit_vertical_metrics(font) -> dict[str, int]:
+    """Noto の行箱を維持する。縦書き用の極端な bbox まで行高を広げない。"""
+    count = len(font.getGlyphOrder())
+    font["hhea"].numberOfHMetrics = count
+    if "vhea" in font:
+        font["vhea"].numberOfVMetrics = count
+    os2 = font["OS/2"]
+    if hasattr(os2, "recalcUnicodeRanges"):
+        os2.recalcUnicodeRanges(font)
+    ymax = int(os2.usWinAscent)
+    ymin = -int(os2.usWinDescent)
+    return {
+        "yMax": ymax,
+        "yMin": ymin,
+        "winAscent": int(os2.usWinAscent),
+        "winDescent": int(os2.usWinDescent),
+        "typoAscender": int(os2.sTypoAscender),
+        "typoDescender": int(os2.sTypoDescender),
+        "useTypoMetrics": 0,
+    }
+
+
+def classify_new_glyphs(font, names: list[str]) -> None:
+    if "GDEF" not in font:
+        return
+    class_def = font["GDEF"].table.GlyphClassDef
+    if class_def is None:
+        return
+    for name in names:
+        class_def.classDefs[name] = 1
+
+
+def _append_feature(table, tag: str, lookup) -> None:
+    table.LookupList.Lookup.append(lookup)
+    table.LookupList.LookupCount = len(table.LookupList.Lookup)
+    lookup_index = table.LookupList.LookupCount - 1
+    records = table.FeatureList.FeatureRecord
+    if records and records[-1].FeatureTag == tag:
+        indexes = list(records[-1].Feature.LookupListIndex)
+        indexes.append(lookup_index)
+        records[-1].Feature.LookupListIndex = indexes
+        records[-1].Feature.LookupCount = len(indexes)
+        return
+    record = otTables.FeatureRecord()
+    record.FeatureTag = tag
+    record.Feature = otTables.Feature()
+    record.Feature.LookupListIndex = [lookup_index]
+    record.Feature.LookupCount = 1
+    record.Feature.FeatureParams = None
+    table.FeatureList.FeatureRecord.append(record)
+    table.FeatureList.FeatureCount = len(table.FeatureList.FeatureRecord)
+    feature_index = table.FeatureList.FeatureCount - 1
+    for script in table.ScriptList.ScriptRecord:
+        _add_feature_index(script.Script.DefaultLangSys, feature_index)
+        for lang in script.Script.LangSysRecord:
+            _add_feature_index(lang.LangSys, feature_index)
+
+
+def _add_feature_index(langsys, feature_index: int) -> None:
+    if langsys is None:
+        return
+    langsys.FeatureIndex = list(langsys.FeatureIndex) + [feature_index]
+    langsys.FeatureCount = len(langsys.FeatureIndex)
+
+
+def _remap_langsys(langsys, mapping: dict[int, int]) -> None:
+    if langsys is None:
+        return
+    kept = [mapping[index] for index in langsys.FeatureIndex if index in mapping]
+    langsys.FeatureIndex = kept
+    langsys.FeatureCount = len(kept)
+
+
+def _real_subtables(lookup):
+    if lookup.LookupType == 9:
+        return [subtable.ExtSubTable for subtable in lookup.SubTable]
+    return list(lookup.SubTable)
+
+
+def _x_advance(value) -> int:
+    if value is None:
+        return 0
+    return int(getattr(value, "XAdvance", 0) or 0)
+
+
+def _class_pairs(subtable) -> dict[tuple[str, str], int]:
+    pairs: dict[tuple[str, str], int] = {}
+    class1 = _buckets(subtable.ClassDef1)
+    class2 = _buckets(subtable.ClassDef2)
+    for index1, record in enumerate(subtable.Class1Record):
+        if index1 == 0 or index1 not in class1:
+            continue
+        for index2, value in enumerate(record.Class2Record):
+            if index2 == 0 or index2 not in class2:
+                continue
+            advance = _x_advance(value.Value1) + _x_advance(getattr(value, "Value2", None))
+            if not advance:
+                continue
+            for first in class1[index1]:
+                for second in class2[index2]:
+                    pairs[(first, second)] = advance
+    return pairs
+
+
+def _strings(obj) -> set[str]:
+    found: set[str] = set()
+
+    def walk(value) -> None:
+        if isinstance(value, str):
+            found.add(value)
+        elif isinstance(value, (list, tuple)):
+            for item in value:
+                walk(item)
+        elif hasattr(value, "__dict__"):
+            for item in vars(value).values():
+                walk(item)
+
+    walk(obj)
+    return found
+
+
+def _rename(obj, name_map: dict[str, str]) -> None:
+    if isinstance(obj, list):
+        for index, value in enumerate(obj):
+            if isinstance(value, str) and value in name_map:
+                obj[index] = name_map[value]
+            else:
+                _rename(value, name_map)
+    elif hasattr(obj, "__dict__"):
+        for key, value in vars(obj).items():
+            if isinstance(value, str) and value in name_map:
+                setattr(obj, key, name_map[value])
+            else:
+                _rename(value, name_map)
+
+
+def _buckets(class_def) -> dict[int, list[str]]:
+    buckets: dict[int, list[str]] = {}
+    for name, class_id in class_def.classDefs.items():
+        buckets.setdefault(int(class_id), []).append(name)
+    return buckets

@@ -1,0 +1,150 @@
+# 取得物の固定。ハッシュ不一致のファイルは使わない。
+ucd = "18.0.0"
+google_fonts = "5026800714d07231937d92eb4cceabf06e05d74e"
+cjkvi = "096c25525fcc3933973da358c71b6be4b79442ee"
+noto_sans_cjk = "Sans2.004"
+
+[[file]]
+path = "upstream/noto/16_NotoSansJP.zip"
+url = "https://github.com/notofonts/noto-cjk/releases/download/Sans2.004/16_NotoSansJP.zip"
+sha256 = "2bbdd2c20f30670b39ca735c96d75f1fdabdb348103e43b820cf17701fd22b18"
+
+[[file]]
+path = "upstream/noto/06_NotoSansCJKjp.zip"
+url = "https://github.com/notofonts/noto-cjk/releases/download/Sans2.004/06_NotoSansCJKjp.zip"
+sha256 = "bf5b26feb83ee02533d4eb4a127bd90ed9d42bdd7ca7cb6e4030b2f21ef55cc5"
+
+[[file]]
+path = "upstream/noto/sans/NotoSans-VF.ttf"
+url = "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/notosans/NotoSans%5Bwdth%2Cwght%5D.ttf"
+sha256 = "bfb7bb691513f12e734dc346c03a03f784912432d7e3fa8e56efcf906fe86b3d"
+
+[[file]]
+path = "upstream/noto/sans/NotoSansCanadianAboriginal-VF.ttf"
+url = "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/notosanscanadianaboriginal/NotoSansCanadianAboriginal%5Bwght%5D.ttf"
+sha256 = "81b0f7e7ca48b28e343bb6a523a066743acedfbb29f374cbe4501e6d5f08f7af"
+
+[[file]]
+path = "upstream/noto/sans/NotoSansThai-VF.ttf"
+url = "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/notosansthai/NotoSansThai%5Bwdth%2Cwght%5D.ttf"
+sha256 = "5a1c559bb539583c8a1fd99d1c5b9491e5e14478c9cd2bd0970d5c3096cc9ef8"
+
+[[file]]
+path = "upstream/mplus/MPLUSU-VF.ttf"
+url = "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/mplusu/MPLUSU%5Bwght%5D.ttf"
+sha256 = "b8a7510c3cf3d1e330018eed21b6b603122d6eb724e9d1d5b9a91ba4013c3019"
+
+[[file]]
+path = "upstream/mplus/MPLUS1-VF.ttf"
+url = "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/mplus1/MPLUS1%5Bwght%5D.ttf"
+sha256 = "32dab296a06c3e87841ecd2bc9912434a964ad541e22ea19f764969dae93fced"
+
+[[file]]
+path = "upstream/mplus/MPLUS2-VF.ttf"
+url = "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/mplus2/MPLUS2%5Bwght%5D.ttf"
+sha256 = "2e4f45c2391355fb03195da4854ffbe85fea49bfdff5cc51020238083af6b75c"
+
+[[file]]
+path = "upstream/biz/BIZUDGothic-Regular.ttf"
+url = "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/bizudgothic/BIZUDGothic-Regular.ttf"
+sha256 = "709fcd41e3209fb765da750472f55ccdf925653e9fa7e1eb007cb65c8f749c75"
+
+[[file]]
+path = "upstream/biz/BIZUDGothic-Bold.ttf"
+url = "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/bizudgothic/BIZUDGothic-Bold.ttf"
+sha256 = "98a528b6b638463041968783cc0f63adaf4cdc26f5398afed68bab712d1113f3"
+
+[[file]]
+path = "upstream/biz/BIZUDPGothic-Regular.ttf"
+url = "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/bizudpgothic/BIZUDPGothic-Regular.ttf"
+sha256 = "258d7156c165f2ff774b6efee637c22c3b950de0d8a10e501137061bc8085d01"
+
+[[file]]
+path = "upstream/biz/BIZUDPGothic-Bold.ttf"
+url = "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/bizudpgothic/BIZUDPGothic-Bold.ttf"
+sha256 = "30eba52fc837e8b62c97d4b82e6706583149fb7294e3712dd71a655eaea80a90"
+
+[[file]]
+path = "upstream/ucd/UnicodeData.txt"
+url = "https://www.unicode.org/Public/18.0.0/ucd/UnicodeData.txt"
+sha256 = "0736451de439ae7baf1425136617da495e09ee5afbe6e394374db7009ea08950"
+
+[[file]]
+path = "upstream/ucd/Scripts.txt"
+url = "https://www.unicode.org/Public/18.0.0/ucd/Scripts.txt"
+sha256 = "0071fd81b6aeae25f6e8bce8efec3066a6476a91b49bdb2f52dc76e817862a6a"
+
+[[file]]
+path = "upstream/ucd/ScriptExtensions.txt"
+url = "https://www.unicode.org/Public/18.0.0/ucd/ScriptExtensions.txt"
+sha256 = "5c9d34a922f687726f2a8bcf57d49f905987e51f1b21b58c95a00fbe255cec23"
+
+[[file]]
+path = "upstream/ucd/DerivedCoreProperties.txt"
+url = "https://www.unicode.org/Public/18.0.0/ucd/DerivedCoreProperties.txt"
+sha256 = "09c928886a178fcafd93c29e4bd59073a058e5a100b716d425cb563ab50f68c9"
+
+[[file]]
+path = "upstream/ucd/PropList.txt"
+url = "https://www.unicode.org/Public/18.0.0/ucd/PropList.txt"
+sha256 = "f438f532e8737bb8a2702126cdf9c4af5e357c58c7acf9d9eb2fc7c1a1d955d6"
+
+[[file]]
+path = "upstream/ucd/emoji-data.txt"
+url = "https://www.unicode.org/Public/18.0.0/ucd/emoji/emoji-data.txt"
+sha256 = "80d00f8e616a0ef27fd6b8de3b758c06383b5d917e2977709578e68baf733bf1"
+
+[[file]]
+path = "upstream/ucd/StandardizedVariants.txt"
+url = "https://www.unicode.org/Public/18.0.0/ucd/StandardizedVariants.txt"
+sha256 = "c7ae634a7e2bb0932258548a1e81df984fbb38e30cecf4269391d6a4f94581ac"
+
+[[file]]
+path = "upstream/ucd/Unihan.zip"
+url = "https://www.unicode.org/Public/18.0.0/ucd/Unihan.zip"
+sha256 = "4c93ea9c1f636451729a840978f1667a53886af37ba854fdcce109721c63d43e"
+
+[[file]]
+path = "upstream/cjkvi/joyo2010.txt"
+url = "https://raw.githubusercontent.com/cjkvi/cjkvi-tables/096c25525fcc3933973da358c71b6be4b79442ee/joyo2010.txt"
+sha256 = "4fbcab9d8caea697c2a9a2e9e4b959c5a8cbc731c9b24e73bff828df2db4486f"
+
+[[file]]
+path = "upstream/cjkvi/jinmei2010.txt"
+url = "https://raw.githubusercontent.com/cjkvi/cjkvi-tables/096c25525fcc3933973da358c71b6be4b79442ee/jinmei2010.txt"
+sha256 = "a92d8688554b472b21c6fbbc1726b0d2b80304462f5851d27739c1527f19ce0b"
+
+[[file]]
+path = "licenses/noto-cjk-LICENSE"
+url = "https://raw.githubusercontent.com/notofonts/noto-cjk/Sans2.004/LICENSE"
+sha256 = "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2"
+
+[[file]]
+path = "licenses/mplusu-OFL.txt"
+url = "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/mplusu/OFL.txt"
+sha256 = "795cd5988c81dd9b11e460de70e715ab0900ee72fbfbb6ce83c387b92990fbde"
+
+[[file]]
+path = "licenses/mplus1-OFL.txt"
+url = "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/mplus1/OFL.txt"
+sha256 = "04971e3fcee60b247395150d93b3616f6a0b092572332c96187b472976553abc"
+
+[[file]]
+path = "licenses/bizud-OFL.txt"
+url = "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/bizudgothic/OFL.txt"
+sha256 = "e753d7155d53c747d037a445e584c8ecfca6dd79846db610417e282a736b28bc"
+
+[[file]]
+path = "licenses/notosanscanadianaboriginal-OFL.txt"
+url = "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/notosanscanadianaboriginal/OFL.txt"
+sha256 = "507cc466e43d021662b9e9320a55a81798d293ed6a4a80c8d519f917bd90fdeb"
+
+[[file]]
+path = "licenses/notosansthai-OFL.txt"
+url = "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/notosansthai/OFL.txt"
+sha256 = "2e98fd23a52d253db8612cd5942c8f2ff4111b21d2367050fdca91d8ccc374a0"
+
+[[file]]
+path = "licenses/notosans-OFL.txt"
+url = "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/notosans/OFL.txt"
+sha256 = "cee9892f9f0cc8fe882c9e9537ee6a89621d86ee7ceaf70b02e2b2b1c25c061a"

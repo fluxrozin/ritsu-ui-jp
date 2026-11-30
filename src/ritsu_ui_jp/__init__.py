@@ -1,2 +1,3 @@
-def hello() -> str:
-    return "Hello from ritsu-ui-jp!"
+"""律ゴシック UI の生成ツール。"""
+
+__version__ = "0.1.0"

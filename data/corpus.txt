@@ -1,0 +1,33 @@
+ファイル
+編集
+表示
+ヘルプ
+設定
+検索
+保存
+キャンセル
+削除しました
+パスワード
+通知
+2026/11/30 19:30
+¥1,234,567
+100%
+12px / 16px
+C:\Users\aoki\書類\報告.txt
+/home/aoki/projects/ritsu-ui-jp
+user@example.com
+ERROR: file not found
+TODO: レビュー
+シツソン ツシソ
+0O 1Il 8B 5S 2Z
+がぎぐげご パピプペポ
+（株）律ゴシック UI — Ritsu UI JP
+The quick brown fox jumps over the lazy dog.
+こんにちは、世界。Hello, 世界。
+(´･ω･`)
+( ᐛ )
+(ง •̀_•́)ง
+〜～ － − ¥ \
+全角ＡＢＣ１２３
+半角ｶﾀｶﾅ
+漢字とEnglishの混植、123,456.78円

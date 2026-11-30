@@ -8,3 +8,9 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Upstream originals, generated fonts, specimens, and intermediate reports
+sources/
+build/
+dist/
+specimens/

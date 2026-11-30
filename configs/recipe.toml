@@ -1,0 +1,2 @@
+# 今ビルドするプリセット。中身は configs/presets/<active>.toml
+active = "1"
