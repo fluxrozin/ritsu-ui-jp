@@ -89,29 +89,63 @@ def _placement_advance(value) -> tuple[int, int]:
 
 
 def extract_kern_pairs(font) -> dict[tuple[str, str], int]:
-    pairs: dict[tuple[str, str], int] = {}
+    """kern を組へ展開する。同一 lookup では並び順の先勝ち、lookup 間の重なりは加算する。"""
     if "GPOS" not in font:
-        return pairs
+        return {}
     table = font["GPOS"].table
     lookup_ids: list[int] = []
     for record in table.FeatureList.FeatureRecord:
         if record.FeatureTag == "kern":
             lookup_ids.extend(record.Feature.LookupListIndex)
+    found: list[dict[tuple[str, str], int]] = []
     for lookup_id in dict.fromkeys(lookup_ids):
-        lookup = table.LookupList.Lookup[lookup_id]
-        subtables = _real_subtables(lookup)
-        for subtable in subtables:
-            if subtable.LookupType != 2:
-                continue
-            if subtable.Format == 1:
-                for index, first in enumerate(subtable.Coverage.glyphs):
-                    for pair in subtable.PairSet[index].PairValueRecord:
-                        advance = _x_advance(pair.Value1) + _x_advance(getattr(pair, "Value2", None))
-                        if advance:
-                            pairs[(first, pair.SecondGlyph)] = advance
-            elif subtable.Format == 2:
-                pairs.update(_class_pairs(subtable))
+        found.append(_lookup_kern_pairs(table.LookupList.Lookup[lookup_id]))
+    seen: set[tuple[str, str]] = set()
+    overlapped: set[tuple[str, str]] = set()
+    for local in found:
+        for pair in local:
+            if pair in seen:
+                overlapped.add(pair)
+            seen.add(pair)
+    pairs: dict[tuple[str, str], int] = {}
+    if overlapped:
+        for local in found:
+            for pair, value in local.items():
+                pairs[pair] = pairs.get(pair, 0) + value
+        print(f"  kern lookup 間の重なり {len(overlapped)} 組を加算", flush=True)
+    else:
+        for local in found:
+            pairs.update(local)
     return pairs
+
+
+def _lookup_kern_pairs(lookup) -> dict[tuple[str, str], int]:
+    """サブテーブルの並び順で先の値を採用する。0 もその組を確定させ、辞書には残さない。"""
+    claimed: set[tuple[str, str]] = set()
+    found: dict[tuple[str, str], int] = {}
+    for subtable in _real_subtables(lookup):
+        if getattr(subtable, "LookupType", None) != 2:
+            continue
+        for pair, advance in _pair_adjustments(subtable):
+            if pair in claimed:
+                continue
+            claimed.add(pair)
+            if advance:
+                found[pair] = advance
+    return found
+
+
+def _pair_adjustments(subtable) -> list[tuple[tuple[str, str], int]]:
+    if subtable.Format == 1:
+        found = []
+        for index, first in enumerate(subtable.Coverage.glyphs):
+            for record in subtable.PairSet[index].PairValueRecord:
+                advance = _x_advance(record.Value1) + _x_advance(getattr(record, "Value2", None))
+                found.append(((first, record.SecondGlyph), advance))
+        return found
+    if subtable.Format == 2:
+        return list(_class_pairs(subtable, keep_zero=True).items())
+    return []
 
 
 def glyph_unicode(font) -> dict[str, int]:
@@ -540,7 +574,7 @@ def _remap_feature_indices(langsys, mapping: dict[int, int]) -> None:
     langsys.FeatureCount = len(kept)
 
 
-def _class_pairs(subtable) -> dict[tuple[str, str], int]:
+def _class_pairs(subtable, keep_zero: bool = False) -> dict[tuple[str, str], int]:
     pairs: dict[tuple[str, str], int] = {}
     class1 = _buckets(subtable.ClassDef1)
     class2 = _buckets(subtable.ClassDef2)
@@ -555,7 +589,7 @@ def _class_pairs(subtable) -> dict[tuple[str, str], int]:
             if index2 not in class2:
                 continue
             advance = _x_advance(value.Value1) + _x_advance(getattr(value, "Value2", None))
-            if not advance:
+            if not advance and not keep_zero:
                 continue
             for first in class1[index1]:
                 for second in class2[index2]:

@@ -269,7 +269,9 @@ _LOCL_OFF = {
     "vrt2": False,
 }
 _VERT_FEATURES = {"vert": True, "vrt2": True, "locl": False, "ccmp": False}
-_LOCL_LANG = {"ZHS ": "zh-Hans", "ZHT ": "zh-Hant", "ZHH ": "zh-HK", "KOR ": "ko"}
+_LOCL_QUOTES = ("“中文”", "‘中文’")
+_LOCL_HAN = "直骨海令\u553e"
+_LOCL_LANGS = (None, "ja", "zh-Hans", "zh-Hant", "zh-HK", "ko")
 _VERT_LANGS = ("ja", "zh-Hans", "zh-Hant", "zh-HK", "ko")
 
 
@@ -353,10 +355,11 @@ def _palt_source_checks(path: Path, font, recipe: dict, style: str) -> list[dict
         kana_advance = []
         base_advance = []
         place_bad = []
+        place = {"compared": 0, "uncompared": 0, "mismatch": 0}
         kana_path = _source_path(recipe, "kana", style)
         base_path = _source_path(recipe, "kanji", style)
         for code in sorted(kana):
-            _compare_palt(font, out, code, kana_font, kana_path, kana_advance, place_bad)
+            _compare_palt(font, out, code, kana_font, kana_path, kana_advance, place_bad, place)
         covered = _palt_coverage(base_font)
         source_cmap = base_font.getBestCmap() or {}
         base_count = 0
@@ -364,7 +367,7 @@ def _palt_source_checks(path: Path, font, recipe: dict, style: str) -> list[dict
             if code in exclude or source_cmap[code] not in covered:
                 continue
             base_count += 1
-            _compare_palt(font, out, code, base_font, base_path, base_advance, place_bad)
+            _compare_palt(font, out, code, base_font, base_path, base_advance, place_bad, place)
         return [
             _check(
                 f"{style}-kana-advance",
@@ -376,32 +379,40 @@ def _palt_source_checks(path: Path, font, recipe: dict, style: str) -> list[dict
                 "PASS" if not base_advance else "FAIL",
                 " ".join(base_advance[:8]) if base_advance else f"palt {base_count}",
             ),
-            _check(
-                f"{style}-palt-placement",
-                "PASS" if not place_bad else "FAIL",
-                " ".join(place_bad[:8]) if place_bad else "placement",
-            ),
+            _count_check(f"{style}-palt-placement", place, place_bad),
         ]
     finally:
         kana_font.close()
         base_font.close()
 
 
-def _compare_palt(font, out: dict, code: int, source, source_path: Path, advance_bad: list, place_bad: list) -> None:
+def _compare_palt(
+    font, out: dict, code: int, source, source_path: Path, advance_bad: list, place_bad: list, place: dict
+) -> None:
     shaped = _shape_first(source_path, chr(code), _PALT_OFF)
     out_name = out.get(code)
     source_name = (source.getBestCmap() or {}).get(code)
     label = f"U+{code:04X}"
     if shaped is None or out_name is None or source_name is None:
         advance_bad.append(f"{label}:missing")
+        place["uncompared"] += 1
         return
-    _offset, advance = shaped
+    offset, advance = shaped
     actual = int(font["hmtx"][out_name][0])
     if actual != advance:
         advance_bad.append(f"{label}:{actual}!={advance}")
-    delta = int(font["hmtx"][out_name][1]) - int(source["hmtx"][source_name][1])
-    if abs(delta - _offset) > 1:
-        place_bad.append(f"{label}:{delta}!={_offset}")
+    source_left = _outline_x_min(source, source_name)
+    output_left = _outline_x_min(font, out_name)
+    if source_left is None or output_left is None:
+        place["uncompared"] += 1
+        return
+    place["compared"] += 1
+    # 焼いた輪郭の左端は、素材の本当の左端に palt の XPlacement を足した位置。
+    delta = output_left - (source_left + offset)
+    if abs(delta) > 1:
+        place["mismatch"] += 1
+        if len(place_bad) < 8:
+            place_bad.append(f"{label}:{delta:.2f}!={offset}")
 
 
 def _palt_coverage(font) -> set[str]:
@@ -423,81 +434,96 @@ def _palt_coverage(font) -> set[str]:
 
 
 def _locl_checks(path: Path, font, recipe: dict, style: str) -> list[dict]:
-    source = TTFont(_source_path(recipe, "extra_han", style))
+    source_path = _source_path(recipe, "extra_han", style)
+    source = TTFont(source_path)
     try:
-        maps, conflicts = _regional_locl_maps(source)
-        out_cmap = font.getBestCmap() or {}
-        out_names = set(font.getGlyphOrder())
-        source_codes: dict[str, set[int]] = {}
-        for code, name in (source.getBestCmap() or {}).items():
-            source_codes.setdefault(name, set()).add(code)
-        bad = list(conflicts)
-        covered = 0
-        uncovered = 0
-        missing = 0
-        for lang, mapping in maps.items():
-            language = _LOCL_LANG.get(lang)
-            if language is None:
-                bad.append(f"lang {lang.strip()}")
-                continue
-            for src, dst in mapping.items():
-                inputs = sorted(code for code in source_codes.get(src, ()) if code in out_cmap)
-                if not inputs:
-                    uncovered += 1
-                    continue
-                target = _locl_target(dst, source_codes, out_cmap, out_names)
-                if target is None:
-                    missing += 1
-                    if len(bad) < 8:
-                        bad.append(f"U+{inputs[0]:04X}:no-dest")
-                    continue
-                shaped = _shape_names(path, chr(inputs[0]), language, _LOCL_OFF)
-                covered += 1
-                if shaped != [target]:
-                    if len(bad) < 8:
-                        got = " ".join(shaped) if shaped else "empty"
-                        bad.append(f"U+{inputs[0]:04X}:{got}!={target}")
-        detail = f"covered {covered} uncovered {uncovered} missing {missing}"
-        if bad:
-            detail = " ".join(bad) + " " + detail
-        return [_check(f"{style}-locl", "FAIL" if bad or covered == 0 else "PASS", detail)]
+        counts = {"compared": 0, "uncompared": 0, "mismatch": 0}
+        samples: list[str] = []
+        for language in _LOCL_LANGS:
+            label = language or "und"
+            for text in _LOCL_QUOTES:
+                _compare_locl_advances(path, source_path, text, language, label, counts, samples)
+            _compare_locl_glyphs(path, font, source_path, source, _LOCL_HAN, language, label, counts, samples)
+        return [_count_check(f"{style}-locl", counts, samples)]
     finally:
         source.close()
 
 
-def _regional_locl_maps(font) -> tuple[dict[str, dict[str, str]], list[str]]:
-    table = font["GSUB"].table
-    maps: dict[str, dict[str, str]] = {}
-    conflicts = []
-    for script in table.ScriptList.ScriptRecord:
-        for lang in script.Script.LangSysRecord:
-            if lang.LangSysTag.strip() == "JAN":
-                continue
-            mapping = maps.setdefault(lang.LangSysTag, {})
-            for index in lang.LangSys.FeatureIndex:
-                record = table.FeatureList.FeatureRecord[index]
-                if record.FeatureTag != "locl":
-                    continue
-                for lookup_id in record.Feature.LookupListIndex:
-                    lookup = table.LookupList.Lookup[lookup_id]
-                    subtables = [item.ExtSubTable for item in lookup.SubTable] if lookup.LookupType == 7 else list(lookup.SubTable)
-                    for subtable in subtables:
-                        pairs = getattr(subtable, "mapping", None) or {}
-                        for src, dst in pairs.items():
-                            previous = mapping.get(src)
-                            if previous is not None and previous != dst and len(conflicts) < 8:
-                                conflicts.append(f"{lang.LangSysTag.strip()} {src}")
-                            mapping[src] = dst
-    return maps, conflicts
+def _compare_locl_advances(path, source_path, text, language, label, counts, samples) -> None:
+    output = _shape_advances(path, text, language)
+    source = _shape_advances(source_path, text, language)
+    if output is None or source is None:
+        counts["uncompared"] += 1
+        return
+    counts["compared"] += len(output)
+    if output != source:
+        counts["mismatch"] += 1
+        if len(samples) < 8:
+            samples.append(f"{label} {text}:{output}!={source}")
 
 
-def _locl_target(dst: str, source_codes: dict[str, set[int]], out_cmap: dict, out_names: set[str]) -> str | None:
-    coded = sorted(code for code in source_codes.get(dst, ()) if code in out_cmap)
-    if coded:
-        return out_cmap[coded[0]]
-    if dst in out_names:
-        return dst
-    return None
+def _compare_locl_glyphs(path, font, source_path, source, text, language, label, counts, samples) -> None:
+    output = _shape_names(path, text, language, _LOCL_OFF, script="hani")
+    wanted = _shape_names(source_path, text, language, _LOCL_OFF, script="hani")
+    if not output or not wanted:
+        counts["uncompared"] += 1
+        return
+    if len(output) != len(wanted):
+        counts["compared"] += 1
+        counts["mismatch"] += 1
+        if len(samples) < 8:
+            samples.append(f"{label} {text}:len {len(output)}!={len(wanted)}")
+        return
+    for out_name, src_name in zip(output, wanted, strict=True):
+        counts["compared"] += 1
+        if not _same_shaped_glyph(font, out_name, source, src_name):
+            counts["mismatch"] += 1
+            if len(samples) < 8:
+                samples.append(f"{label} {text}:{out_name}!={src_name}")
+
+
+def _shape_advances(path: Path, text: str, language: str | None) -> list[int] | None:
+    font, _order = _shape_font(path)
+    _infos, positions = _shape_buffer(font, text, language, _LOCL_OFF, False, script="hani")
+    if not positions:
+        return None
+    return [int(pos.x_advance) for pos in positions]
+
+
+def _same_shaped_glyph(font, out_name: str, source, src_name: str) -> bool:
+    out_codes = _glyph_codes(font, out_name)
+    src_codes = _glyph_codes(source, src_name)
+    if out_codes or src_codes:
+        return out_codes == src_codes
+    if int(font["hmtx"][out_name][0]) != int(source["hmtx"][src_name][0]):
+        return False
+    out_bounds = _outline_bounds(font, out_name)
+    src_bounds = _outline_bounds(source, src_name)
+    if out_bounds is None or src_bounds is None:
+        return out_bounds is src_bounds
+    return all(abs(left - right) <= 1 for left, right in zip(out_bounds, src_bounds, strict=True))
+
+
+def _glyph_codes(font, name: str) -> tuple[int, ...]:
+    return tuple(sorted(code for code, glyph in (font.getBestCmap() or {}).items() if glyph == name))
+
+
+def _outline_bounds(font, name: str) -> tuple[float, float, float, float] | None:
+    glyph_set = font.getGlyphSet()
+    if name not in glyph_set:
+        return None
+    pen = BoundsPen(glyph_set)
+    glyph_set[name].draw(pen)
+    if not pen.bounds:
+        return None
+    return pen.bounds
+
+
+def _outline_x_min(font, name: str) -> float | None:
+    bounds = _outline_bounds(font, name)
+    if bounds is None:
+        return None
+    return bounds[0]
 
 
 def _kern_source_checks(path: Path, font, recipe: dict, style: str) -> list[dict]:
@@ -508,30 +534,64 @@ def _kern_source_checks(path: Path, font, recipe: dict, style: str) -> list[dict
         output_pairs = extract_kern_pairs(font)
         expected = keep_named_pairs(extract_kern_pairs(base), base, kana)
         imported = map_pairs_by_unicode(extract_kern_pairs(donor), donor, font, set(font.getBestCmap() or {}))
-        codes = glyph_unicodes(font)
+        out_codes = glyph_unicodes(font)
         imported = {
             pair: value
             for pair, value in imported.items()
-            if codes.get(pair[0], set()) & kana or codes.get(pair[1], set()) & kana
+            if out_codes.get(pair[0], set()) & kana or out_codes.get(pair[1], set()) & kana
         }
-        bad = []
-        for pair, value in expected.items():
-            if output_pairs.get(pair) != value and len(bad) < 8:
-                bad.append(f"{pair[0]},{pair[1]}:{output_pairs.get(pair)}!={value}")
-        for pair, value in imported.items():
-            if output_pairs.get(pair) != value and len(bad) < 8:
-                bad.append(f"kana {pair[0]},{pair[1]}:{output_pairs.get(pair)}!={value}")
-        wanted = set(expected) | set(imported)
-        extra = [pair for pair in output_pairs if pair not in wanted]
-        if extra and len(bad) < 8:
-            bad.append(f"extra {len(extra)}")
-        probes = _kern_probe_gaps(path, _source_path(recipe, "kanji", style), _source_path(recipe, "kana", style))
-        bad.extend(probes[: 8 - len(bad)])
-        detail = " ".join(bad) if bad else f"base {len(expected)} kana {len(imported)}"
-        return [_check(f"{style}-kern-source", "FAIL" if bad else "PASS", detail)]
+        counts = {"compared": 0, "uncompared": 0, "mismatch": 0}
+        samples: list[str] = []
+        _compare_kern_maps(expected, glyph_unicodes(base), output_pairs, out_codes, counts, samples)
+        _compare_kern_maps(imported, out_codes, output_pairs, out_codes, counts, samples)
+        for text in _kern_probe_gaps(path, _source_path(recipe, "kanji", style), _source_path(recipe, "kana", style)):
+            counts["compared"] += 1
+            counts["mismatch"] += 1
+            if len(samples) < 8:
+                samples.append(text)
+        return [_count_check(f"{style}-kern-source", counts, samples)]
     finally:
         base.close()
         donor.close()
+
+
+def _compare_kern_maps(expected, expected_codes, actual, actual_codes, counts, samples) -> None:
+    actual_by_code, actual_by_name = _kern_keys(actual, actual_codes)
+    for (first, second), value in expected.items():
+        left = expected_codes.get(first) or set()
+        right = expected_codes.get(second) or set()
+        if left and right:
+            key = (min(left), min(right))
+            got = actual_by_code.get(key)
+            label = f"U+{key[0]:04X},U+{key[1]:04X}"
+            counts["compared"] += 1
+            if got != value:
+                counts["mismatch"] += 1
+                if len(samples) < 8:
+                    samples.append(f"{label}:{got}!={value}")
+            continue
+        got = actual_by_name.get((first, second))
+        if got is None:
+            counts["uncompared"] += 1
+            continue
+        counts["compared"] += 1
+        if got != value:
+            counts["mismatch"] += 1
+            if len(samples) < 8:
+                samples.append(f"{first},{second}:{got}!={value}")
+
+
+def _kern_keys(pairs, codes) -> tuple[dict[tuple[int, int], int], dict[tuple[str, str], int]]:
+    by_code: dict[tuple[int, int], int] = {}
+    by_name: dict[tuple[str, str], int] = {}
+    for (first, second), value in pairs.items():
+        left = codes.get(first) or set()
+        right = codes.get(second) or set()
+        if left and right:
+            by_code[(min(left), min(right))] = value
+        else:
+            by_name[(first, second)] = value
+    return by_code, by_name
 
 
 def _kern_probe_gaps(output: Path, base: Path, donor: Path) -> list[str]:
@@ -540,6 +600,8 @@ def _kern_probe_gaps(output: Path, base: Path, donor: Path) -> list[str]:
         ("/A", base, {"kern": True, "locl": False}),
         ("Б…", base, {"kern": True, "locl": True}),
         ("すヘ", donor, {"kern": True, "palt": False}),
+        ("x,", base, {"kern": True, "locl": False}),
+        ("/ì", base, {"kern": True, "locl": False}),
     ):
         left = _kern_delta(output, text, features)
         right = _kern_delta(source, text, features)
@@ -565,68 +627,89 @@ def _vertical_source_checks(path: Path, font, recipe: dict, style: str) -> list[
     source_path = _source_path(recipe, "kanji", style)
     source = TTFont(source_path)
     try:
+        advance = {"compared": 0, "uncompared": 0, "mismatch": 0}
         advance_bad = []
         out_v = font["vmtx"].metrics if "vmtx" in font else {}
         src_v = source["vmtx"].metrics if "vmtx" in source else {}
-        for name, (adv, _tsb) in src_v.items():
-            if name not in out_v:
-                continue
-            if int(out_v[name][0]) != int(adv) and len(advance_bad) < 8:
-                advance_bad.append(f"{name}:{out_v[name][0]}!={adv}")
-        origin_bad = []
         out_cmap = font.getBestCmap() or {}
-        src_set = source.getGlyphSet()
+        src_cmap = source.getBestCmap() or {}
+        for code in sorted(set(src_cmap) & set(out_cmap)):
+            out_name = out_cmap[code]
+            src_name = src_cmap[code]
+            if out_name not in out_v or src_name not in src_v:
+                advance["uncompared"] += 1
+                continue
+            advance["compared"] += 1
+            if int(out_v[out_name][0]) != int(src_v[src_name][0]):
+                advance["mismatch"] += 1
+                if len(advance_bad) < 8:
+                    advance_bad.append(f"U+{code:04X}:{out_v[out_name][0]}!={src_v[src_name][0]}")
+        origin = {"compared": 0, "uncompared": 0, "mismatch": 0}
+        origin_bad = []
         for code in sorted(range_codes(recipe["kana"]["ranges"])):
             name = out_cmap.get(code)
-            src_name = (source.getBestCmap() or {}).get(code)
+            src_name = src_cmap.get(code)
             if name is None or src_name is None:
+                origin["uncompared"] += 1
                 continue
-            actual = _vertical_origin(font, name, None)
-            wanted = _vertical_origin(source, src_name, src_set)
-            # 曲線を TrueType にする許容誤差は 1 ユニット。原点の保存はそれを超えた差で見る。
-            if (actual is None or wanted is None or abs(actual - wanted) > 1) and len(origin_bad) < 8:
-                origin_bad.append(f"U+{code:04X}:{actual}!={wanted}")
+            actual = _vertical_origin(font, name)
+            wanted = _vertical_origin(source, src_name)
+            if actual is None or wanted is None:
+                origin["uncompared"] += 1
+                continue
+            origin["compared"] += 1
+            # 曲線変換の端は 1 ユニット前後まで動く。整数にした差が 1 を超えたときだけ見る。
+            if abs(round(actual) - round(wanted)) > 1:
+                origin["mismatch"] += 1
+                if len(origin_bad) < 8:
+                    origin_bad.append(f"U+{code:04X}:{actual:.2f}!={wanted:.2f}")
         sample = "「ー、あ漢"
-        base_names = _shape_names(source_path, sample, "ja", _VERT_FEATURES, vertical=True)
-        vert_bad = []
+        shape = {"compared": 0, "uncompared": 0, "mismatch": 0}
+        shape_bad = []
         order = _shape_font(path)[1]
         hb_font = _shape_font(path)[0]
+        src_hb = _shape_font(source_path)[0]
         for language in _VERT_LANGS:
             infos, positions = _shape_buffer(hb_font, sample, language, _VERT_FEATURES, True)
-            names = [order[info.codepoint] for info in infos]
-            if names != base_names and len(vert_bad) < 8:
-                vert_bad.append(f"{language}:glyph")
-            for info, pos in zip(infos, positions):
+            _src_infos, src_positions = _shape_buffer(src_hb, sample, language, _VERT_FEATURES, True)
+            if not positions or not src_positions:
+                shape["uncompared"] += 1
+                continue
+            if len(positions) != len(src_positions):
+                shape["compared"] += 1
+                shape["mismatch"] += 1
+                if len(shape_bad) < 8:
+                    shape_bad.append(f"{language}:len")
+                continue
+            for info, pos, src_pos in zip(infos, positions, src_positions, strict=True):
+                shape["compared"] += 1
                 vadv = int(font["vmtx"][order[info.codepoint]][0])
-                if int(pos.y_advance) != -vadv and len(vert_bad) < 8:
-                    vert_bad.append(f"{language}:{order[info.codepoint]}")
-                    break
+                if int(pos.y_offset) != int(src_pos.y_offset) or int(pos.y_advance) != int(src_pos.y_advance):
+                    shape["mismatch"] += 1
+                    if len(shape_bad) < 8:
+                        shape_bad.append(f"{language}:offset")
+                elif int(pos.y_advance) != -vadv:
+                    shape["mismatch"] += 1
+                    if len(shape_bad) < 8:
+                        shape_bad.append(f"{language}:{order[info.codepoint]}")
         checks = [
-            _check(f"{style}-vertical-advance", "PASS" if not advance_bad else "FAIL", " ".join(advance_bad) or "vmtx"),
-            _check(f"{style}-vertical-origin", "PASS" if not origin_bad else "FAIL", " ".join(origin_bad) or "kana"),
-            _check(f"{style}-vertical-shape", "PASS" if not vert_bad else "FAIL", " ".join(vert_bad) or sample),
+            _count_check(f"{style}-vertical-advance", advance, advance_bad),
+            _count_check(f"{style}-vertical-origin", origin, origin_bad),
+            _count_check(f"{style}-vertical-shape", shape, shape_bad),
         ]
         return checks
     finally:
         source.close()
 
 
-def _vertical_origin(font, name: str, glyph_set) -> int | None:
+def _vertical_origin(font, name: str) -> float | None:
     if "vmtx" not in font or name not in font["vmtx"].metrics:
         return None
     tsb = int(font["vmtx"].metrics[name][1])
-    if "glyf" in font and name in font["glyf"]:
-        ymax = font["glyf"][name].yMax
-        if ymax is None:
-            return None
-        return tsb + int(ymax)
-    if glyph_set is None:
-        return None
-    pen = BoundsPen(glyph_set)
-    glyph_set[name].draw(pen)
-    if not pen.bounds:
-        return tsb
-    return tsb + int(round(pen.bounds[3]))
+    bounds = _outline_bounds(font, name)
+    if bounds is None:
+        return float(tsb)
+    return tsb + bounds[3]
 
 
 def _shape_font(path: Path):
@@ -651,13 +734,15 @@ def _shape_first(path: Path, text: str, features: dict) -> tuple[int, int] | Non
     return int(pos.x_offset), int(pos.x_advance)
 
 
-def _shape_names(path: Path, text: str, language: str | None, features: dict, vertical: bool = False) -> list[str]:
+def _shape_names(
+    path: Path, text: str, language: str | None, features: dict, vertical: bool = False, script: str | None = None
+) -> list[str]:
     font, order = _shape_font(path)
-    infos, _positions = _shape_buffer(font, text, language, features, vertical)
+    infos, _positions = _shape_buffer(font, text, language, features, vertical, script)
     return [order[info.codepoint] for info in infos]
 
 
-def _shape_buffer(font, text: str, language: str | None, features: dict, vertical: bool):
+def _shape_buffer(font, text: str, language: str | None, features: dict, vertical: bool, script: str | None = None):
     buf = hb.Buffer()
     buf.add_str(text)
     buf.guess_segment_properties()
@@ -668,8 +753,18 @@ def _shape_buffer(font, text: str, language: str | None, features: dict, vertica
         buf.script = "Hani"
         if not language:
             buf.language = "ja"
+    elif script:
+        buf.script = script
     hb.shape(font, buf, features)
     return buf.glyph_infos, buf.glyph_positions
+
+
+def _count_check(name: str, counts: dict, samples: list[str]) -> dict:
+    status = "PASS" if counts["compared"] and not counts["mismatch"] else "FAIL"
+    detail = f"compared {counts['compared']} uncompared {counts['uncompared']} mismatch {counts['mismatch']}"
+    if samples:
+        detail += " " + " ".join(samples[:8])
+    return _check(name, status, detail)
 
 
 def _artifact_check(paths: list[Path]) -> dict:

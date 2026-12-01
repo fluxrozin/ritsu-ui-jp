@@ -825,17 +825,20 @@ def _import_regional_locl(font: TTFont, source: TTFont, recipe: dict) -> None:
         present.add(name)
         new_names.append(name)
     classify_new_glyphs(font, new_names)
+    # OpenType は機能配列の記述順ではなく LookupList の番号順に適用する。
+    # 元の番号が小さい lookup を先に登録し、比例幅が全角より先に効く逆転を避ける。
     built = {}
+    gsub = font["GSUB"].table
+    for lookup_id in sorted(mappings):
+        mapping = {src: dst for src, dst in mappings[lookup_id].items() if dst in present}
+        if not mapping:
+            continue
+        built[lookup_id] = buildLookup([buildSingleSubstSubtable(mapping)], flags=0, table="GSUB")
+        gsub.LookupList.Lookup.append(built[lookup_id])
+        gsub.LookupList.LookupCount = len(gsub.LookupList.Lookup)
     copied = 0
     for script, lang, ids in jobs:
-        lookups = []
-        for lookup_id in ids:
-            mapping = {src: dst for src, dst in mappings[lookup_id].items() if dst in present}
-            if not mapping:
-                continue
-            if lookup_id not in built:
-                built[lookup_id] = buildLookup([buildSingleSubstSubtable(mapping)], flags=0, table="GSUB")
-            lookups.append(built[lookup_id])
+        lookups = [built[lookup_id] for lookup_id in ids if lookup_id in built]
         if lookups:
             copied += install_localized_feature(font, script, lang, "locl", lookups)
     print(f"  locl グリフ {len(new_names)} 言語機能 {copied}", flush=True)

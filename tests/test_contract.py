@@ -445,6 +445,171 @@ def test_second_class_zero_is_empty_for_adopted_sources():
             font.close()
 
 
+def test_explicit_kern_pair_beats_later_class():
+    from fontTools.otlLib.builder import (
+        buildLookup,
+        buildPairPosClassesSubtable,
+        buildPairPosGlyphsSubtable,
+        buildValue,
+    )
+    from fontTools.ttLib import newTable
+    from fontTools.ttLib.tables import otTables
+
+    from ritsu_ui_jp.layout import extract_kern_pairs
+
+    def kern_font(subtables):
+        font = TTFont()
+        font.setGlyphOrder([".notdef", "A", "B"])
+        lookup = buildLookup(subtables, flags=0, table="GPOS")
+        feature = otTables.Feature()
+        feature.LookupListIndex = [0]
+        feature.LookupCount = 1
+        feature.FeatureParams = None
+        record = otTables.FeatureRecord()
+        record.FeatureTag = "kern"
+        record.Feature = feature
+        gpos = otTables.GPOS()
+        gpos.Version = 0x00010000
+        gpos.ScriptList = otTables.ScriptList()
+        gpos.ScriptList.ScriptRecord = []
+        gpos.ScriptList.ScriptCount = 0
+        gpos.FeatureList = otTables.FeatureList()
+        gpos.FeatureList.FeatureRecord = [record]
+        gpos.FeatureList.FeatureCount = 1
+        gpos.LookupList = otTables.LookupList()
+        gpos.LookupList.Lookup = [lookup]
+        gpos.LookupList.LookupCount = 1
+        table = newTable("GPOS")
+        table.table = gpos
+        font["GPOS"] = table
+        return font
+
+    glyph_map = {".notdef": 0, "A": 1, "B": 2}
+    explicit = buildPairPosGlyphsSubtable({("A", "B"): (buildValue({"XAdvance": 16}), buildValue({}))}, glyph_map)
+    blocked = buildPairPosGlyphsSubtable({("A", "B"): (buildValue({"XAdvance": 0}), buildValue({}))}, glyph_map)
+    klass = buildPairPosClassesSubtable({(("A",), ("B",)): (buildValue({"XAdvance": 29}), buildValue({}))}, glyph_map)
+    assert extract_kern_pairs(kern_font([explicit, klass])) == {("A", "B"): 16}
+    assert extract_kern_pairs(kern_font([blocked, klass])) == {}
+
+
+def test_locl_registration_order_decides_quote_width():
+    import io
+
+    import uharfbuzz as hb
+    from fontTools.fontBuilder import FontBuilder
+    from fontTools.otlLib.builder import buildLookup, buildSingleSubstSubtable
+    from fontTools.ttLib import newTable
+    from fontTools.ttLib.tables import otTables
+
+    from ritsu_ui_jp.build import _import_regional_locl
+    from ritsu_ui_jp.layout import install_localized_feature
+
+    def face():
+        order = [".notdef", "quote", "full", "prop"]
+        builder = FontBuilder(1000, isTTF=True)
+        builder.setupGlyphOrder(order)
+        builder.setupCharacterMap({0x201C: "quote", 0xE000: "full", 0xE001: "prop"})
+        builder.setupGlyf({name: _box(0, 100) for name in order})
+        builder.setupHorizontalMetrics(
+            {".notdef": (1000, 0), "quote": (474, 0), "full": (1000, 0), "prop": (475, 0)}
+        )
+        builder.setupHorizontalHeader(ascent=880, descent=-120)
+        builder.setupOS2()
+        builder.setupPost()
+        builder.setupNameTable({"familyName": "LoclOrder", "styleName": "Regular"})
+        return builder.font
+
+    def empty_gsub(font):
+        table = otTables.GSUB()
+        table.Version = 1.0
+        table.ScriptList = otTables.ScriptList()
+        table.ScriptList.ScriptRecord = []
+        table.ScriptList.ScriptCount = 0
+        table.FeatureList = otTables.FeatureList()
+        table.FeatureList.FeatureRecord = []
+        table.FeatureList.FeatureCount = 0
+        table.LookupList = otTables.LookupList()
+        table.LookupList.Lookup = []
+        table.LookupList.LookupCount = 0
+        wrapped = newTable("GSUB")
+        wrapped.table = table
+        font["GSUB"] = wrapped
+
+    def subst(mapping):
+        return buildLookup([buildSingleSubstSubtable(mapping)], flags=0, table="GSUB")
+
+    def advance(font):
+        buffer = io.BytesIO()
+        font.save(buffer)
+        face_data = hb.Face(buffer.getvalue())
+        shaped = hb.Font(face_data)
+        shaped.scale = (face_data.upem, face_data.upem)
+        text = hb.Buffer()
+        text.add_str("“")
+        text.guess_segment_properties()
+        text.language = "zh-Hans"
+        text.script = "hani"
+        hb.shape(shaped, text, {"locl": True})
+        return text.glyph_positions[0].x_advance
+
+    source = face()
+    full = subst({"quote": "full"})
+    prop = subst({"quote": "prop"})
+    gsub = otTables.GSUB()
+    gsub.Version = 1.0
+    gsub.LookupList = otTables.LookupList()
+    gsub.LookupList.Lookup = [full, prop]
+    gsub.LookupList.LookupCount = 2
+    gsub.FeatureList = otTables.FeatureList()
+    gsub.FeatureList.FeatureRecord = []
+    script = otTables.Script()
+    script.DefaultLangSys = None
+    script.LangSysRecord = []
+    for lang_tag, lookup_ids in (("ZHH ", [1]), ("ZHS ", [0, 1])):
+        record = otTables.FeatureRecord()
+        record.FeatureTag = "locl"
+        record.Feature = otTables.Feature()
+        record.Feature.LookupListIndex = list(lookup_ids)
+        record.Feature.LookupCount = len(lookup_ids)
+        record.Feature.FeatureParams = None
+        gsub.FeatureList.FeatureRecord.append(record)
+        lang = otTables.LangSysRecord()
+        lang.LangSysTag = lang_tag
+        lang.LangSys = otTables.LangSys()
+        lang.LangSys.LookupOrder = None
+        lang.LangSys.ReqFeatureIndex = 65535
+        lang.LangSys.FeatureIndex = [len(gsub.FeatureList.FeatureRecord) - 1]
+        lang.LangSys.FeatureCount = 1
+        script.LangSysRecord.append(lang)
+    script.LangSysCount = len(script.LangSysRecord)
+    script_record = otTables.ScriptRecord()
+    script_record.ScriptTag = "hani"
+    script_record.Script = script
+    gsub.ScriptList = otTables.ScriptList()
+    gsub.ScriptList.ScriptRecord = [script_record]
+    gsub.ScriptList.ScriptCount = 1
+    gsub.FeatureList.FeatureCount = len(gsub.FeatureList.FeatureRecord)
+    wrapped = newTable("GSUB")
+    wrapped.table = gsub
+    source["GSUB"] = wrapped
+
+    reversed_font = face()
+    empty_gsub(reversed_font)
+    install_localized_feature(
+        reversed_font,
+        "hani",
+        "ZHS ",
+        "locl",
+        [subst({"quote": "prop"}), subst({"quote": "full"})],
+    )
+    assert advance(reversed_font) == 475
+
+    ordered = face()
+    empty_gsub(ordered)
+    _import_regional_locl(ordered, source, {"limits": {"hard": 64}, "curves": {"max_error": 1}})
+    assert advance(ordered) == 1000
+
+
 def test_glow_member_matches_locked_zip():
     from ritsu_ui_jp.build import _verify_zip_member
     from ritsu_ui_jp.config import SOURCES, load_lock
