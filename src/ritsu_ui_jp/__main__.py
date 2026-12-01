@@ -66,10 +66,13 @@ def main(argv: list[str] | None = None) -> None:
         weights = None if args.weights == "all" else [int(item) for item in args.weights.split(",")]
         first = build_all(weights, BUILD / "repro-a")
         second = build_all(weights, BUILD / "repro-b")
-        same = [a["sha256"] == b["sha256"] for a, b in zip(first["faces"], second["faces"], strict=True)]
+        same = [
+            a["sha256"] == b["sha256"] and a["woff2_sha256"] == b["woff2_sha256"]
+            for a, b in zip(first["faces"], second["faces"], strict=True)
+        ]
         print(json.dumps({"match": all(same), "hashes": [a["sha256"] for a in first["faces"]]}))
         if not all(same):
-            raise SystemExit("クリーンビルド2回の SHA-256 が一致しません")
+            raise SystemExit("クリーンビルド2回の TTF と WOFF2 の SHA-256 が一致しません")
 
 
 def _package() -> None:

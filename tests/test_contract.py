@@ -277,19 +277,24 @@ def test_layout_records_are_sorted_after_append():
         assert list(features) == sorted(features)
         assert scripts.index("hang") < scripts.index("hani")
         hang = next(record.Script for record in gsub.ScriptList.ScriptRecord if record.ScriptTag == "hang")
-        locl_index = hang.LangSysRecord[0].LangSys.FeatureIndex[0]
-        assert gsub.FeatureList.FeatureRecord[locl_index].FeatureTag == "locl"
+        tags = [gsub.FeatureList.FeatureRecord[index].FeatureTag for index in hang.LangSysRecord[0].LangSys.FeatureIndex]
+        assert "locl" in tags
+        assert "ccmp" in tags
+        assert "vert" in tags
+        assert "ljmo" not in tags
     finally:
         font.close()
 
 
-def test_non_ribbi_style_sets_regular_bit():
+def test_style_bits_follow_regular_and_bold_only():
     from ritsu_ui_jp.layout import apply_style_bits
 
     font = TTFont("sources/upstream/source-han/jp/SourceHanSansJP-Regular.otf")
     try:
         info = {"fs_type": 0, "vendor_id": "RITU", "use_typo_metrics": False, "revision": 0.1}
         apply_style_bits(font, 100, "Thin", info)
+        assert not font["OS/2"].fsSelection & (1 << 5)
+        apply_style_bits(font, 400, "Regular", info)
         assert font["OS/2"].fsSelection & (1 << 6)
         assert not font["OS/2"].fsSelection & (1 << 5)
         apply_style_bits(font, 700, "Bold", info)
@@ -344,12 +349,106 @@ def test_validate_command_exits_nonzero_on_failure(monkeypatch):
 
 
 def test_candidate_license_names_source_han_and_symbols():
-    from ritsu_ui_jp.build import _copyright_for, license_body
-    from ritsu_ui_jp.config import load_lock
+    from ritsu_ui_jp.build import _copyright_for, license_body, license_header
+    from ritsu_ui_jp.config import SOURCES, load_lock
 
     recipe = load_preset("6")
+    text = license_header(recipe) + license_body(recipe)
     assert "Name 'Source'" in license_body(recipe)
     assert "notofonts/symbols" in _copyright_for(recipe)
+    for name in (
+        "mplusu-OFL.txt",
+        "notosans-OFL.txt",
+        "notosanscanadianaboriginal-OFL.txt",
+        "notosansthai-OFL.txt",
+        "notosanssymbols-OFL.txt",
+        "notosanssymbols2-OFL.txt",
+    ):
+        notice = (SOURCES / "licenses" / name).read_text(encoding="utf-8").splitlines()[0]
+        assert notice in text
+    glow = TTFont("sources/upstream/glow/j-condensed/GlowSansJ-Condensed-Book.otf")
+    try:
+        copyright = next(rec.toUnicode() for rec in glow["name"].names if rec.nameID == 0 and rec.platformID == 3)
+    finally:
+        glow.close()
+    assert "2021" in copyright and "Project Welai" in copyright
+    assert "2021 Project Welai" in text
     for item in load_lock()["file"]:
         if "NotoSansSymbols" in item["path"]:
             assert "raw/main/" not in item["url"]
+
+
+def test_new_latn_language_does_not_keep_old_locl():
+    from fontTools.otlLib.builder import buildLookup, buildSingleSubstSubtable
+
+    from ritsu_ui_jp.layout import install_localized_feature
+
+    font = TTFont("sources/upstream/source-han/jp/SourceHanSansJP-Regular.otf")
+    try:
+        lookup = buildLookup([buildSingleSubstSubtable({"a": "b"})], flags=0, table="GSUB")
+        install_localized_feature(font, "latn", "ZHS ", "locl", [lookup])
+        table = font["GSUB"].table
+        latn = next(record.Script for record in table.ScriptList.ScriptRecord if record.ScriptTag == "latn")
+
+        def tags(langsys):
+            return [table.FeatureList.FeatureRecord[index].FeatureTag for index in langsys.FeatureIndex]
+
+        old_locl = [
+            index
+            for index, tag in zip(latn.DefaultLangSys.FeatureIndex, tags(latn.DefaultLangSys), strict=True)
+            if tag == "locl"
+        ]
+        zhs = next(lang.LangSys for lang in latn.LangSysRecord if lang.LangSysTag == "ZHS ")
+        assert old_locl
+        assert not set(old_locl) & set(zhs.FeatureIndex)
+        assert tags(zhs).count("locl") == 1
+        assert "ccmp" in tags(zhs)
+        assert "vert" in tags(zhs)
+    finally:
+        font.close()
+
+
+def test_named_kern_keeps_unencoded_ellipsis_pair():
+    from ritsu_ui_jp.build import range_codes
+    from ritsu_ui_jp.layout import extract_kern_pairs, keep_named_pairs, map_pairs_by_unicode
+
+    font = TTFont("sources/upstream/source-han/jp/SourceHanSansJP-Regular.otf")
+    try:
+        recipe = load_preset("6")
+        kana = range_codes(recipe["kana"]["ranges"])
+        pairs = extract_kern_pairs(font)
+        kept = keep_named_pairs(pairs, font, kana)
+        encoded = set((font.getBestCmap() or {}).values())
+        unencoded = [pair for pair in kept if pair[0] not in encoded or pair[1] not in encoded]
+        assert unencoded
+        assert {name for pair in unencoded for name in pair if name not in encoded} == {"cid63176"}
+        mapped = map_pairs_by_unicode(pairs, font, font, set(font.getBestCmap() or {}) - kana)
+        assert all("cid63176" not in pair for pair in mapped)
+        assert all(pair in kept for pair in mapped)
+    finally:
+        font.close()
+
+
+def test_second_class_zero_is_empty_for_adopted_sources():
+    from pathlib import Path
+
+    from ritsu_ui_jp.layout import second_class_zero_adjustments
+
+    paths = sorted(Path("sources/upstream/source-han/jp").glob("*.otf"))
+    paths += sorted(Path("sources/upstream/glow/j-condensed").glob("*.otf"))
+    assert len(paths) == 14
+    for path in paths:
+        font = TTFont(path, lazy=True)
+        try:
+            assert second_class_zero_adjustments(font) == []
+        finally:
+            font.close()
+
+
+def test_glow_member_matches_locked_zip():
+    from ritsu_ui_jp.build import _verify_zip_member
+    from ritsu_ui_jp.config import SOURCES, load_lock
+
+    path = SOURCES / "upstream/glow/j-condensed/GlowSansJ-Condensed-Book.otf"
+    lock = {item["path"]: item["sha256"] for item in load_lock()["file"]}
+    assert _verify_zip_member(path, lock)

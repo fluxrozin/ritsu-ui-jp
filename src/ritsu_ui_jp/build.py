@@ -5,13 +5,14 @@ from __future__ import annotations
 import hashlib
 import json
 import unicodedata
+import zipfile
 from pathlib import Path
 
 from fontTools.otlLib.builder import buildLookup, buildSingleSubstSubtable
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import OverlapMode, instantiateVariableFont
 
-from ritsu_ui_jp.config import BUILD, ROOT, SOURCES, dist_dir, load_recipe, weight_specs
+from ritsu_ui_jp.config import BUILD, ROOT, SOURCES, dist_dir, load_lock, load_recipe, weight_specs
 from ritsu_ui_jp.convert import draw_glyph, measure_width, otf_to_ttf, shift_glyph
 from ritsu_ui_jp.layout import (
     _strings,
@@ -24,10 +25,13 @@ from ritsu_ui_jp.layout import (
     drop_features,
     extract_kern_pairs,
     fit_vertical_metrics,
+    glyph_unicode,
+    glyph_unicodes,
+    keep_named_pairs,
+    map_pairs_by_unicode,
     normalize_layout,
     palt_adjustments,
-    glyph_unicode,
-    map_pairs_by_unicode,
+    second_class_zero_adjustments,
     set_family_names,
 )
 from ritsu_ui_jp.sets import (
@@ -50,6 +54,72 @@ PUNCTUATION = {
 
 def _source(recipe: dict, key: str, **fields: str) -> Path:
     return SOURCES / recipe["sources"][key].format(**fields)
+
+
+def _verify_sources(recipe: dict, specs: list[dict]) -> None:
+    """ビルドが開く素材を、ロックのハッシュか固定 ZIP の中身と照合する。"""
+    lock = {item["path"]: item["sha256"] for item in load_lock()["file"]}
+    seen: set[Path] = set()
+    checked_zips: set[str] = set()
+    for path in _recipe_sources(recipe, specs):
+        if path in seen:
+            continue
+        seen.add(path)
+        rel = path.relative_to(SOURCES).as_posix()
+        if rel in lock:
+            _require_sha256(path, lock[rel])
+            continue
+        if _verify_zip_member(path, lock, checked_zips):
+            continue
+        raise SystemExit(f"ロックに無い素材を使います: {rel}")
+
+
+def _recipe_sources(recipe: dict, specs: list[dict]) -> list[Path]:
+    paths = [SOURCES / recipe["coverage"][key] for key in ("proplist", "unihan", "unicode_data", "emoji_data")]
+    kana_key = "kana" if recipe["policy"].get("kana_fit") in {"source", "palt"} else "kana_latin"
+    for spec in specs:
+        weight = int(spec["class"])
+        stem = kanji_stem(recipe, spec)
+        paths.append(_source(recipe, "kanji", file=stem))
+        if "extra_han" in recipe["sources"]:
+            paths.append(_source(recipe, "extra_han", file=stem))
+        paths.append(_source(recipe, kana_key, master=_master_name(recipe, weight, kana_key), file=str(spec["style"])))
+        if "marks" in recipe["sources"]:
+            paths.append(_source(recipe, "marks", master=_master_name(recipe, weight, "marks"), file=str(spec["style"])))
+    for item in recipe["sources"].get("symbol") or []:
+        paths.append(SOURCES / item["path"])
+    return paths
+
+
+def _require_sha256(path: Path, expected: str) -> None:
+    if not path.is_file():
+        raise SystemExit(f"素材がありません: {path}")
+    actual = _sha256(path)
+    if actual != expected:
+        raise SystemExit(f"ハッシュ不一致: {path.relative_to(SOURCES).as_posix()} {actual}")
+
+
+def _verify_zip_member(path: Path, lock: dict[str, str], checked: set[str] | None = None) -> bool:
+    """ロックした ZIP の中のファイルと、展開済みのバイト列を比べる。"""
+    if path.suffix.lower() not in {".otf", ".ttf"}:
+        return False
+    checked = checked if checked is not None else set()
+    for rel_zip, digest in lock.items():
+        if not rel_zip.endswith(".zip"):
+            continue
+        zip_path = SOURCES / rel_zip
+        if not zip_path.is_file():
+            continue
+        with zipfile.ZipFile(zip_path) as archive:
+            if path.name not in archive.namelist():
+                continue
+            if rel_zip not in checked:
+                _require_sha256(zip_path, digest)
+                checked.add(rel_zip)
+            if not path.is_file() or archive.read(path.name) != path.read_bytes():
+                raise SystemExit(f"展開済みの素材が ZIP と違います: {path.name}")
+            return True
+    return False
 
 
 def _expect_policy(recipe: dict) -> None:
@@ -140,6 +210,7 @@ def build_all(weights: list[int] | None = None, out_dir: Path | None = None, rec
     ]
     if not selected:
         raise SystemExit("対象ウェイトがありません")
+    _verify_sources(recipe, selected)
     out = out_dir or dist_dir()
     out.mkdir(parents=True, exist_ok=True)
     BUILD.mkdir(parents=True, exist_ok=True)
@@ -939,17 +1010,21 @@ def _sidebearing_note(glyph, advance: int, warn_at: int, code: int) -> str:
 
 
 def _rebuild_kern_palt(font, donor, kana: set[int]) -> None:
-    """仮名が絡む組だけヒカリ角ゴ。それ以外は焼いたあとの源ノ角ゴシックの組を残す。"""
+    """仮名が絡む組だけヒカリ角ゴ。それ以外はグリフ名のまま源ノ角ゴシックを残す。"""
+    for item, label in ((font, "ベース"), (donor, "仮名")):
+        bad = second_class_zero_adjustments(item)
+        if bad:
+            raise SystemExit(f"{label}の第2グリフ側 Class 0 に調整があります: {bad[0]}")
     base_pairs = extract_kern_pairs(font)
     donor_pairs = extract_kern_pairs(donor)
     codes = _cmap_codes(font)
-    kept = map_pairs_by_unicode(base_pairs, font, font, codes - kana)
+    kept = keep_named_pairs(base_pairs, font, kana)
     donor_mapped = map_pairs_by_unicode(donor_pairs, donor, font, codes)
-    uni = glyph_unicode(font)
+    codes_of = glyph_unicodes(font)
     imported = {
         pair: value
         for pair, value in donor_mapped.items()
-        if uni.get(pair[0]) in kana or uni.get(pair[1]) in kana
+        if codes_of.get(pair[0], set()) & kana or codes_of.get(pair[1], set()) & kana
     }
     kept.update(imported)
     drop_features(font["GPOS"].table, {"kern"})
@@ -1199,7 +1274,7 @@ def _copyright_for(recipe: dict) -> str:
             [
                 "Copyright 2014-2025 Adobe (http://www.adobe.com/).",
                 "Copyright 2021 Project Welai (https://github.com/welai/glow-sans).",
-                "Copyright 2025 The M+ FONTS Project Authors (https://github.com/coz-m/MPLUS_FONTS).",
+                "Copyright 2021 The M+ FONTS Project Authors (https://github.com/coz-m/MPLUS_FONTS).",
                 "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic).",
                 "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/canadian-aboriginal).",
                 "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/thai).",
@@ -1231,7 +1306,7 @@ def license_body(recipe: dict) -> str:
 def _copyright_lines() -> list[str]:
     return [
         "Copyright 2014-2021 Adobe (http://www.adobe.com/).",
-        "Copyright 2025 The M+ FONTS Project Authors (https://github.com/coz-m/MPLUS_FONTS).",
+        "Copyright 2021 The M+ FONTS Project Authors (https://github.com/coz-m/MPLUS_FONTS).",
         "Copyright 2022 The BIZ UDGothic Project Authors (https://github.com/googlefonts/morisawa-biz-ud-gothic).",
         "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic).",
         "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/canadian-aboriginal).",

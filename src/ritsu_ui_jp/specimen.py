@@ -769,8 +769,11 @@ def _fill_open_face(face: dict, font, path: Path, spec: dict, recipe: dict) -> N
     use_typo = bool(bits & (1 << 7))
     if style == "Bold":
         style_ok = bold_bit and not regular_bit
-    else:
+    elif style == "Regular":
         style_ok = regular_bit and not bold_bit
+    else:
+        # 非 RIBBI の bit 6 は上流と異なる暫定値。Windows の承認前は合格条件にしない。
+        style_ok = not bold_bit
     style_ok = style_ok and use_typo == bool(recipe["names"]["use_typo_metrics"])
     face["fs_text"] = f"0x{bits:X}"
     _add(checks, "pass" if style_ok else "fail", "fsSelection", face["fs_text"] + (" USE_TYPO" if use_typo else " USE_TYPO オフ"))
@@ -1240,14 +1243,24 @@ def _locl_table(face: dict | None) -> str:
         return "<p>locl のグリフ名は、TTF が無いので出ていない。</p>"
     headers = ["文字", *[label for _lang, label in LOCL_LANGS]]
     rows = []
-    default = face["locl_names"]["指定なし"]
+    default = face["locl_names"].get("指定なし") or []
     for index, char in enumerate(LOCL_TEXT):
         cells = [char]
         status = "pass"
         for _lang, label in LOCL_LANGS:
-            name = face["locl_names"][label][index]
+            names = face["locl_names"].get(label) or []
+            if index >= len(names):
+                cells.append("—")
+                status = "fail"
+                continue
+            name = names[index]
             cells.append(name)
-            if label == "zh-Hans" and index in {0, 2, 3, 4} and name == default[index]:
+            if (
+                label == "zh-Hans"
+                and index in {0, 2, 3, 4}
+                and index < len(default)
+                and name == default[index]
+            ):
                 status = "fail"
         rows.append((status, cells))
     return _table(headers, rows)

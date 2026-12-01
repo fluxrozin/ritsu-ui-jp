@@ -121,6 +121,58 @@ def glyph_unicode(font) -> dict[str, int]:
     return mapping
 
 
+def glyph_unicodes(font) -> dict[str, set[int]]:
+    mapping: dict[str, set[int]] = {}
+    for code, name in (font.getBestCmap() or {}).items():
+        mapping.setdefault(name, set()).add(code)
+    return mapping
+
+
+def keep_named_pairs(pairs, font, kana: set[int]) -> dict[tuple[str, str], int]:
+    """仮名が絡まない組を、グリフ名のまま残す。cmap に無いグリフも含む。"""
+    order = set(font.getGlyphOrder())
+    codes = glyph_unicodes(font)
+    kept: dict[tuple[str, str], int] = {}
+    for (first, second), advance in pairs.items():
+        if first not in order or second not in order:
+            continue
+        if codes.get(first, set()) & kana or codes.get(second, set()) & kana:
+            continue
+        kept[(first, second)] = advance
+    return kept
+
+
+def second_class_zero_adjustments(font) -> list[str]:
+    """第2グリフ側 Class 0 の非ゼロ調整。展開しない前提が崩れたら知らせる。"""
+    if "GPOS" not in font:
+        return []
+    table = font["GPOS"].table
+    lookup_ids: list[int] = []
+    for record in table.FeatureList.FeatureRecord:
+        if record.FeatureTag == "kern":
+            lookup_ids.extend(record.Feature.LookupListIndex)
+    found: list[str] = []
+    fields = ("XPlacement", "YPlacement", "XAdvance", "YAdvance")
+    for lookup_id in dict.fromkeys(lookup_ids):
+        lookup = table.LookupList.Lookup[lookup_id]
+        for subtable in _real_subtables(lookup):
+            if subtable.LookupType != 2 or subtable.Format != 2:
+                continue
+            for index1, record in enumerate(subtable.Class1Record):
+                if not record.Class2Record:
+                    continue
+                value = record.Class2Record[0]
+                sides = (("Value1", value.Value1), ("Value2", getattr(value, "Value2", None)))
+                for side_name, side in sides:
+                    if side is None:
+                        continue
+                    for field in fields:
+                        number = int(getattr(side, field, 0) or 0)
+                        if number:
+                            found.append(f"lookup {lookup_id} class1 {index1} {side_name}.{field} {number}")
+    return found
+
+
 def map_pairs_by_unicode(pairs, src_font, dst_font, allowed: set[int]) -> dict[tuple[str, str], int]:
     src_of = glyph_unicode(src_font)
     dst_cmap = dst_font.getBestCmap() or {}
@@ -256,6 +308,8 @@ def apply_style_bits(font, weight_class: int, style: str, info: dict) -> None:
     regular = 1 << 6
     use_typo = 1 << 7
     selection = os2.fsSelection & ~italic & ~bold & ~regular & ~use_typo
+    # Bold 以外へ bit 6 を立てるのは、源ノ角ゴシック JP と異なる暫定値。
+    # Windows での承認までは出力を維持し、検査の合格条件にはしない。
     if style == "Bold":
         selection |= bold
     else:
@@ -347,6 +401,7 @@ def _ensure_langsys(table, script_tag: str, lang_tag: str):
     if lang_tag in {"DFLT", "dflt"}:
         if script.DefaultLangSys is None:
             script.DefaultLangSys = _new_langsys()
+            _seed_langsys_features(table, script, script.DefaultLangSys)
         return script.DefaultLangSys
     for lang in script.LangSysRecord:
         if lang.LangSysTag == lang_tag:
@@ -354,9 +409,36 @@ def _ensure_langsys(table, script_tag: str, lang_tag: str):
     lang = otTables.LangSysRecord()
     lang.LangSysTag = lang_tag
     lang.LangSys = _new_langsys()
+    _seed_langsys_features(table, script, lang.LangSys)
     script.LangSysRecord.append(lang)
     script.LangSysCount = len(script.LangSysRecord)
     return lang.LangSys
+
+
+def _seed_langsys_features(table, script, langsys) -> None:
+    """新設言語へ、追加前に効いていた機能を引き継ぐ。既存の locl は重ねない。"""
+    source = script.DefaultLangSys
+    if source is None or source is langsys:
+        source = _dflt_langsys(table)
+    if source is None or source is langsys:
+        return
+    kept = [index for index in source.FeatureIndex if _feature_tag(table, index) != "locl"]
+    langsys.FeatureIndex = list(kept)
+    langsys.FeatureCount = len(kept)
+    required = source.ReqFeatureIndex
+    if required != 65535 and _feature_tag(table, required) != "locl":
+        langsys.ReqFeatureIndex = required
+
+
+def _dflt_langsys(table):
+    for record in table.ScriptList.ScriptRecord:
+        if str(record.ScriptTag).strip() == "DFLT" and record.Script.DefaultLangSys is not None:
+            return record.Script.DefaultLangSys
+    return None
+
+
+def _feature_tag(table, index: int) -> str:
+    return str(table.FeatureList.FeatureRecord[index].FeatureTag).strip()
 
 
 def _new_langsys():

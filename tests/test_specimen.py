@@ -1,6 +1,6 @@
 import unicodedata
 
-from ritsu_ui_jp.specimen import VOICED, hhea_line_em, source_mix_role, specimen_html, win_line_em
+from ritsu_ui_jp.specimen import LOCL_LANGS, VOICED, _locl_table, hhea_line_em, source_mix_role, specimen_html, win_line_em
 
 
 def test_line_box_ratios():
@@ -80,3 +80,11 @@ def test_specimen_html_covers_visual_checks():
         unicodedata.normalize("NFD", VOICED),
     ):
         assert text in page, text
+
+
+def test_locl_table_survives_short_shaping():
+    names = {label: [] for _lang, label in LOCL_LANGS}
+    names["指定なし"] = ["a"]
+    page = _locl_table({"locl_names": names})
+    assert "—" in page
+    assert "IndexError" not in page
