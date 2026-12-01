@@ -15,34 +15,28 @@ SPECIMENS = ROOT / "specimens"
 RECIPE_PATH = CONFIG / "recipe.toml"
 LOCK_PATH = CONFIG / "sources.lock.toml"
 
-# ソースに静的マスターがあるウェイト。200 と 800 は外挿しない。
-WEIGHTS: tuple[dict[str, object], ...] = (
-    {"class": 100, "style": "Thin", "file": "Thin", "ribbi": False},
-    {"class": 300, "style": "Light", "file": "Light", "ribbi": False},
-    {"class": 350, "style": "DemiLight", "file": "DemiLight", "ribbi": False},
-    {"class": 400, "style": "Regular", "file": "Regular", "ribbi": True},
-    {"class": 500, "style": "Medium", "file": "Medium", "ribbi": False},
-    {"class": 700, "style": "Bold", "file": "Bold", "ribbi": True},
-    {"class": 900, "style": "Black", "file": "Black", "ribbi": False},
-)
-
 
 def active_preset_id() -> str:
     with RECIPE_PATH.open("rb") as handle:
         return str(tomllib.load(handle)["active"])
 
 
-def load_recipe() -> dict:
-    preset = active_preset_id()
-    path = CONFIG / "presets" / f"{preset}.toml"
+def load_preset(preset_id: str) -> dict:
+    path = CONFIG / "presets" / f"{preset_id}.toml"
+    if not path.is_file():
+        raise SystemExit(f"プリセットがありません: {preset_id}")
     with path.open("rb") as handle:
         recipe = tomllib.load(handle)
-    recipe["id"] = preset
+    recipe["id"] = str(preset_id)
     return recipe
 
 
-def dist_dir() -> Path:
-    return ROOT / "dist" / "presets" / active_preset_id()
+def load_recipe() -> dict:
+    return load_preset(active_preset_id())
+
+
+def dist_dir(preset_id: str | None = None) -> Path:
+    return ROOT / "dist" / "presets" / (preset_id or active_preset_id())
 
 
 def load_lock() -> dict:
@@ -50,8 +44,25 @@ def load_lock() -> dict:
         return tomllib.load(handle)
 
 
-def weight_by_class(weight_class: int) -> dict[str, object]:
-    for item in WEIGHTS:
-        if item["class"] == weight_class:
-            return item
-    raise KeyError(weight_class)
+def weight_specs(recipe: dict) -> list[dict[str, object]]:
+    """プリセットのスタイル名と、name ID 1 をファミリー名のままにする面。"""
+    styles = recipe["weights"]["style"]
+    ribbi = recipe["weights"]["ribbi"]
+    found = []
+    for key, style in styles.items():
+        klass = int(key)
+        found.append(
+            {
+                "class": klass,
+                "style": str(style),
+                "file": str(style),
+                "ribbi": bool(ribbi.get(key, ribbi.get(klass, False))),
+            }
+        )
+    found.sort(key=lambda item: int(item["class"]))
+    present = {int(item) for item in recipe["weights"]["present"]}
+    missing = present - {int(item["class"]) for item in found}
+    if missing:
+        listed = ", ".join(str(item) for item in sorted(missing))
+        raise SystemExit(f"プリセット {recipe['id']} のウェイト {listed} にスタイル名がありません")
+    return found

@@ -53,6 +53,41 @@ def add_kern_pairs(font, pairs: dict[tuple[str, str], int]) -> None:
     _append_feature(font["GPOS"].table, "kern", lookup)
 
 
+def palt_adjustments(font) -> dict[str, tuple[int, int]]:
+    """palt の単一調整をグリフ名ごとに足す。値は (XPlacement, XAdvance)。"""
+    found: dict[str, tuple[int, int]] = {}
+    if "GPOS" not in font:
+        return found
+    table = font["GPOS"].table
+    lookup_ids: list[int] = []
+    for record in table.FeatureList.FeatureRecord:
+        if record.FeatureTag == "palt":
+            lookup_ids.extend(record.Feature.LookupListIndex)
+    for lookup_id in dict.fromkeys(lookup_ids):
+        lookup = table.LookupList.Lookup[lookup_id]
+        for subtable in _real_subtables(lookup):
+            if subtable.LookupType != 1:
+                continue
+            glyphs = list(subtable.Coverage.glyphs)
+            if subtable.Format == 1:
+                dx, dw = _placement_advance(subtable.Value)
+                for name in glyphs:
+                    old_x, old_w = found.get(name, (0, 0))
+                    found[name] = (old_x + dx, old_w + dw)
+            elif subtable.Format == 2:
+                for name, value in zip(glyphs, subtable.Value):
+                    dx, dw = _placement_advance(value)
+                    old_x, old_w = found.get(name, (0, 0))
+                    found[name] = (old_x + dx, old_w + dw)
+    return found
+
+
+def _placement_advance(value) -> tuple[int, int]:
+    if value is None:
+        return 0, 0
+    return int(getattr(value, "XPlacement", 0) or 0), int(getattr(value, "XAdvance", 0) or 0)
+
+
 def extract_kern_pairs(font) -> dict[tuple[str, str], int]:
     pairs: dict[tuple[str, str], int] = {}
     if "GPOS" not in font:
@@ -179,12 +214,12 @@ def set_family_names(font, info: dict, style: str, ribbi: bool) -> None:
     ps_prefix = info["ps_prefix"]
     legacy_family = family if ribbi else f"{family} {style}"
     legacy_family_ja = family_ja if ribbi else f"{family_ja} {style}"
-    legacy_style = style if ribbi else "Regular"
+    legacy_style = style if ribbi else info["legacy_style"]
     full = f"{family} {style}"
     full_ja = f"{family_ja} {style}"
     ps_name = f"{ps_prefix}-{style}"
     copyright = info["copyright"]
-    unique = f"{version};RITU;{ps_name}"
+    unique = f"{version};{info['vendor_id']};{ps_name}"
     english = {
         0: copyright,
         1: legacy_family,
@@ -193,12 +228,12 @@ def set_family_names(font, info: dict, style: str, ribbi: bool) -> None:
         4: full,
         5: f"Version {version}",
         6: ps_name,
-        7: "Ritsu UI JP claims no reserved font name.",
-        8: "Ritsu UI JP Project",
-        9: "Adobe; The M+ FONTS Project; The BIZ UDGothic Project",
-        11: "https://github.com/fluxrozin/ritsu-ui-jp",
-        13: "This Font Software is licensed under the SIL Open Font License, Version 1.1.",
-        14: "https://openfontlicense.org",
+        7: info["reserved_name"],
+        8: info["manufacturer_name"],
+        9: info.get("manufacturer", ""),
+        11: info["vendor_url"],
+        13: info["license"],
+        14: info["license_url"],
         16: family,
         17: style,
     }
@@ -211,11 +246,11 @@ def set_family_names(font, info: dict, style: str, ribbi: bool) -> None:
         name.setName(text, name_id, 3, 1, 0x411)
 
 
-def apply_style_bits(font, weight_class: int, style: str) -> None:
+def apply_style_bits(font, weight_class: int, style: str, info: dict) -> None:
     os2 = font["OS/2"]
     os2.usWeightClass = weight_class
-    os2.fsType = 0
-    os2.achVendID = "RITU"
+    os2.fsType = int(info["fs_type"])
+    os2.achVendID = info["vendor_id"]
     italic = 1 << 0
     bold = 1 << 5
     regular = 1 << 6
@@ -225,10 +260,12 @@ def apply_style_bits(font, weight_class: int, style: str) -> None:
         selection |= bold
     elif style == "Regular":
         selection |= regular
+    if info["use_typo_metrics"]:
+        selection |= use_typo
     os2.fsSelection = selection
     head = font["head"]
     head.macStyle = 1 if style == "Bold" else 0
-    head.fontRevision = 0.100
+    head.fontRevision = float(info["revision"])
     font["post"].italicAngle = 0
 
 
@@ -250,7 +287,7 @@ def fit_vertical_metrics(font) -> dict[str, int]:
         "winDescent": int(os2.usWinDescent),
         "typoAscender": int(os2.sTypoAscender),
         "typoDescender": int(os2.sTypoDescender),
-        "useTypoMetrics": 0,
+        "useTypoMetrics": int(bool(os2.fsSelection & (1 << 7))),
     }
 
 
@@ -262,6 +299,73 @@ def classify_new_glyphs(font, names: list[str]) -> None:
         return
     for name in names:
         class_def.classDefs[name] = 1
+
+
+def install_localized_feature(font, script_tag: str, lang_tag: str, tag: str, lookups) -> int:
+    """lookup を1つの script/lang の機能だけに足す。同じ lookup オブジェクトは再利用する。"""
+    table = font["GSUB"].table
+    indexes = []
+    for lookup in lookups:
+        found = next((index for index, item in enumerate(table.LookupList.Lookup) if item is lookup), None)
+        if found is None:
+            table.LookupList.Lookup.append(lookup)
+            table.LookupList.LookupCount = len(table.LookupList.Lookup)
+            found = table.LookupList.LookupCount - 1
+        indexes.append(found)
+    if not indexes:
+        return 0
+    record = otTables.FeatureRecord()
+    record.FeatureTag = tag
+    record.Feature = otTables.Feature()
+    record.Feature.LookupListIndex = indexes
+    record.Feature.LookupCount = len(indexes)
+    record.Feature.FeatureParams = None
+    table.FeatureList.FeatureRecord.append(record)
+    table.FeatureList.FeatureCount = len(table.FeatureList.FeatureRecord)
+    langsys = _ensure_langsys(table, script_tag, lang_tag)
+    langsys.FeatureIndex = list(langsys.FeatureIndex) + [table.FeatureList.FeatureCount - 1]
+    langsys.FeatureCount = len(langsys.FeatureIndex)
+    return len(indexes)
+
+
+def _ensure_langsys(table, script_tag: str, lang_tag: str):
+    script = None
+    for record in table.ScriptList.ScriptRecord:
+        if record.ScriptTag == script_tag:
+            script = record.Script
+            break
+    if script is None:
+        record = otTables.ScriptRecord()
+        record.ScriptTag = script_tag
+        record.Script = otTables.Script()
+        record.Script.DefaultLangSys = None
+        record.Script.LangSysRecord = []
+        record.Script.LangSysCount = 0
+        table.ScriptList.ScriptRecord.append(record)
+        table.ScriptList.ScriptCount = len(table.ScriptList.ScriptRecord)
+        script = record.Script
+    if lang_tag in {"DFLT", "dflt"}:
+        if script.DefaultLangSys is None:
+            script.DefaultLangSys = _new_langsys()
+        return script.DefaultLangSys
+    for lang in script.LangSysRecord:
+        if lang.LangSysTag == lang_tag:
+            return lang.LangSys
+    lang = otTables.LangSysRecord()
+    lang.LangSysTag = lang_tag
+    lang.LangSys = _new_langsys()
+    script.LangSysRecord.append(lang)
+    script.LangSysCount = len(script.LangSysRecord)
+    return lang.LangSys
+
+
+def _new_langsys():
+    lang = otTables.LangSys()
+    lang.LookupOrder = None
+    lang.ReqFeatureIndex = 65535
+    lang.FeatureIndex = []
+    lang.FeatureCount = 0
+    return lang
 
 
 def _append_feature(table, tag: str, lookup) -> None:

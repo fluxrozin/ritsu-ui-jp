@@ -1,2 +1,3 @@
 # 今ビルドするプリセット。中身は configs/presets/<active>.toml
-active = "1"
+# 製品候補は 6。
+active = "6"

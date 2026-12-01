@@ -8,6 +8,16 @@ family_ja = "律ゴシック UI"
 ps_prefix = "RitsuUIJP"
 version = "0.1.0"
 revision = 0.100
+vendor_id = "RITU"
+fs_type = 0
+use_typo_metrics = false
+legacy_style = "Regular"
+reserved_name = "Ritsu UI JP claims no reserved font name."
+manufacturer_name = "Ritsu UI JP Project"
+license = "This Font Software is licensed under the SIL Open Font License, Version 1.1."
+license_url = "https://openfontlicense.org"
+vendor_url = "https://github.com/fluxrozin/ritsu-ui-jp"
+name_id_1_excludes = "Noto"
 
 [sources]
 kanji = "upstream/noto/jp/NotoSansJP-{file}.otf"
@@ -61,6 +71,39 @@ max_error = 1.0
 [digits]
 conflict = "pnum-wins"
 
+[features]
+required = ["kern", "ccmp", "mark", "locl", "mkmk", "tnum", "pnum", "zero"]
+omit = []
+emoji = false
+hints = false
+
+[coverage]
+proplist = "upstream/ucd/PropList.txt"
+unihan = "upstream/ucd/Unihan.zip"
+unicode_data = "upstream/ucd/UnicodeData.txt"
+emoji_data = "upstream/ucd/emoji-data.txt"
+corpus = "data/corpus.txt"
+han_property = "Unified_Ideograph"
+han_extras = [0x3005, 0x3006, 0x3007, 0x303B, 0x303C]
+compatibility = [[0xF900, 0xFAFF], [0x2F800, 0x2FA1D]]
+k_properties = ["kJoyoKanji", "kJinmeiyoKanji", "kJis0", "kJIS0213"]
+jis_source = "kIRG_JSource"
+jis_prefixes = ["J0-", "J3-", "J3A-", "J4-", "J13-", "J13A-", "J14-"]
+symbol_prefix = "S"
+
 [weights]
 present = [100, 300, 350, 400, 500, 700, 900]
 absent = [200, 800]
+
+[weights.style]
+100 = "Thin"
+300 = "Light"
+350 = "DemiLight"
+400 = "Regular"
+500 = "Medium"
+700 = "Bold"
+900 = "Black"
+
+[weights.ribbi]
+400 = true
+700 = true

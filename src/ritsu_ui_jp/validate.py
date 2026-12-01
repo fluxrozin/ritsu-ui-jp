@@ -9,24 +9,22 @@ import freetype
 import uharfbuzz as hb
 from fontTools.ttLib import TTFont
 
-from ritsu_ui_jp.build import _corpus_codes
-from ritsu_ui_jp.config import BUILD, SOURCES, WEIGHTS, dist_dir, load_recipe
+from ritsu_ui_jp.build import _corpus_codes, _master_name, baked_advance, kanji_stem
+from ritsu_ui_jp.config import BUILD, SOURCES, dist_dir, load_recipe, weight_specs
 from ritsu_ui_jp.sets import differential_han, han_set, official_kanji, required_kanji
 
-REQUIRED_TAGS = ("tnum", "pnum", "kern", "ccmp", "mark", "locl", "mkmk")
-
-
-def validate(dist: Path | None = None) -> dict:
-    dist = dist or dist_dir()
-    recipe = load_recipe()
-    han = han_set(SOURCES / "upstream/ucd/PropList.txt")
+def validate(dist: Path | None = None, recipe: dict | None = None) -> dict:
+    recipe = recipe or load_recipe()
+    dist = dist or dist_dir(str(recipe["id"]))
+    coverage = recipe["coverage"]
+    han = han_set(SOURCES / coverage["proplist"], coverage)
     required = required_kanji(
-        _source_cmap("jp", "Regular"),
+        _source_cmap(recipe, "kanji", "Regular"),
         han,
-        official_kanji(SOURCES / "upstream/ucd/Unihan.zip"),
+        official_kanji(SOURCES / coverage["unihan"], coverage),
     )
-    non_han = _source_cmap("jp", "Regular") - han
-    cjk = _source_cmap("cjkjp", "Regular")
+    non_han = _source_cmap(recipe, "kanji", "Regular") - han
+    cjk = _source_cmap(recipe, "extra_han", "Regular")
     diff = differential_han(cjk, han, required)
     checks: list[dict] = []
     faces = []
@@ -40,7 +38,7 @@ def validate(dist: Path | None = None) -> dict:
         style = path.stem.split("-", 1)[1]
         cmap = font.getBestCmap() or {}
         cmaps.append(set(cmap))
-        source_uvs = _uvs(TTFont(SOURCES / "upstream/noto/jp" / f"NotoSansJP-{style}.otf", lazy=True))
+        source_uvs = _uvs(TTFont(_source_path(recipe, "kanji", style), lazy=True))
         face_checks, summary = _face_checks(path, font, cmap, required, non_han, diff, source_uvs, recipe)
         checks.extend(face_checks)
         faces.append(summary)
@@ -52,7 +50,7 @@ def validate(dist: Path | None = None) -> dict:
         checks.append(_check("cmap-equal", "FAIL", "ウェイト間で cmap が違います"))
     checks.append(_check("windows", "NOT_RUN", "この環境から Windows の DirectWrite/GDI を実行していない"))
     checks.append(_check("android-ios", "NOT_RUN", "実機がない"))
-    checks.append(_check("visual-approval", "NOT_RUN", "かな幅と UD 素材の採用は未承認"))
+    checks.append(_check("visual-approval", "NOT_RUN", "実機での意匠確認は未了"))
     report = _finish(checks, faces)
     BUILD.mkdir(parents=True, exist_ok=True)
     (BUILD / "validation.json").write_text(
@@ -66,7 +64,7 @@ def _face_checks(path, font, cmap, required, non_han, diff, source_uvs, recipe) 
     checks = []
     missing_kanji = sorted(code for code in required if code not in cmap)
     missing_non = sorted(code for code in non_han if code not in cmap)
-    missing_corpus = sorted(code for code in _corpus_codes() if code not in cmap)
+    missing_corpus = sorted(code for code in _corpus_codes(recipe) if code not in cmap)
     checks.append(_check(
         f"{style}-required-kanji",
         "PASS" if not missing_kanji else "FAIL",
@@ -111,45 +109,45 @@ def _face_checks(path, font, cmap, required, non_han, diff, source_uvs, recipe) 
         f"out {len(output_uvs)} src {len(source_uvs)}",
     ))
     present = {tag for tag, _ in _feature_tags(font)}
-    missing_tags = [tag for tag in REQUIRED_TAGS if tag not in present]
+    required_tags = list(recipe["features"]["required"])
+    missing_tags = [tag for tag in required_tags if tag not in present]
     checks.append(_check(
         f"{style}-features",
         "PASS" if not missing_tags else "FAIL",
         "missing " + ",".join(missing_tags) if missing_tags else "ok",
     ))
+    banned = set(recipe["policy"].get("drop_features") or []) | set(recipe["features"]["omit"])
+    still = sorted(banned & present)
+    checks.append(_check(
+        f"{style}-dropped-features",
+        "PASS" if not still else "FAIL",
+        "still " + ",".join(still) if still else "ok",
+    ))
     names = {rec.nameID: rec.toUnicode() for rec in font["name"].names if rec.platformID == 3 and rec.langID == 0x409}
-    named_ok = "Ritsu UI JP" in names.get(16, "") and "Noto" not in names.get(1, "")
+    family = recipe["names"]["family_en"]
+    excluded = recipe["names"]["name_id_1_excludes"]
+    named_ok = family in names.get(16, "") and excluded not in names.get(1, "")
     checks.append(_check(f"{style}-name", "PASS" if named_ok else "FAIL", names.get(4, "")))
     upem = font["head"].unitsPerEm
-    min_side = int(recipe["metrics"]["min_sidebearing"])
-    hira_target = int(round(float(recipe["metrics"]["hiragana_advance_em"]) * upem))
-    kata_target = int(round(float(recipe["metrics"]["katakana_advance_em"]) * upem))
-
-    def expected(code: int, target: int, hiragana: bool) -> int | None:
-        name = cmap.get(code)
-        if name is None:
-            return None
-        glyph = font["glyf"][name]
-        ink = int(glyph.xMax) - int(glyph.xMin)
-        if target - ink >= min_side * 2:
-            return target
-        if hiragana and ink + min_side * 2 < upem:
-            return ink + min_side * 2
-        return upem
-
-    samples = []
-    mismatches = []
-    for ch, target, hiragana in (("あ", hira_target, True), ("い", hira_target, True), ("う", hira_target, True), ("ア", kata_target, False), ("イ", kata_target, False), ("ウ", kata_target, False)):
-        actual = font["hmtx"][cmap[ord(ch)]][0]
-        want = expected(ord(ch), target, hiragana)
-        samples.append(f"{ch}:{actual}")
-        if want != actual:
-            mismatches.append(f"{ch}:{actual}!={want}")
-    checks.append(_check(
-        f"{style}-kana-advance",
-        "PASS" if samples and not mismatches else "FAIL",
-        " ".join(mismatches or samples),
-    ))
+    if recipe["policy"].get("kana_fit") == "palt":
+        mismatches, samples = _palt_advance_check(font, recipe, style)
+        checks.append(_check(
+            f"{style}-kana-advance",
+            "PASS" if samples and not mismatches else "FAIL",
+            " ".join(mismatches or samples),
+        ))
+    else:
+        min_side = int(recipe["metrics"]["min_sidebearing"])
+        hira_target = int(round(float(recipe["metrics"]["hiragana_advance_em"]) * upem))
+        kata_target = int(round(float(recipe["metrics"]["katakana_advance_em"]) * upem))
+        mismatches, samples = _fitted_kana_check(
+            font, cmap, upem, min_side, hira_target, kata_target, recipe["policy"].get("kana_fit") == "source"
+        )
+        checks.append(_check(
+            f"{style}-kana-advance",
+            "PASS" if samples and not mismatches else "FAIL",
+            " ".join(mismatches or samples),
+        ))
     kanji = cmap.get(0x6F22)
     kanji_adv = font["hmtx"][kanji][0] if kanji else None
     checks.append(_check(
@@ -157,11 +155,36 @@ def _face_checks(path, font, cmap, required, non_han, diff, source_uvs, recipe) 
         "PASS" if kanji_adv == upem else "FAIL",
         str(kanji_adv),
     ))
-    digit_errors = _digit_contract(path, upem)
+    space_em = recipe["metrics"].get("ideographic_space_advance_em")
+    if space_em is not None:
+        want = int(round(float(space_em) * upem))
+        name = cmap.get(0x3000)
+        actual = font["hmtx"][name][0] if name else None
+        half = cmap.get(0x0020)
+        half_adv = font["hmtx"][half][0] if half else None
+        checks.append(_check(
+            f"{style}-ideographic-space",
+            "PASS" if actual == want else "FAIL",
+            f"full {actual} want {want} half {half_adv}",
+        ))
+    if recipe["policy"].get("digits") == "base":
+        digit_errors = _source_digit_check(path, font, upem, recipe, style)
+        fw = recipe["metrics"].get("fullwidth_alnum_advance_em")
+        digit_em = recipe["metrics"].get("fullwidth_digit_advance_em")
+        if recipe["policy"].get("fullwidth_digits") == "trim" and digit_em is not None:
+            kept = f"全角数字は {digit_em} em。半角数字は比例のまま。tnum/pnum/zero は未合成"
+        elif fw is not None:
+            kept = f"半角数字は源ノ角ゴシック JP の比例のまま。全角数字の送りは {fw} em。tnum/pnum/zero は未合成"
+        else:
+            kept = "源ノ角ゴシック JP の比例数字を維持。tnum/pnum/zero は未合成"
+        digit_detail = kept if not digit_errors else "; ".join(digit_errors)
+    else:
+        digit_errors = _digit_contract(path, upem)
+        digit_detail = "; ".join(digit_errors) if digit_errors else "ok"
     checks.append(_check(
         f"{style}-digits",
         "PASS" if not digit_errors else "FAIL",
-        "; ".join(digit_errors) if digit_errors else "ok",
+        digit_detail,
     ))
     shaped = _shape(path, "か\u3099", {})
     checks.append(_check(
@@ -193,6 +216,106 @@ def _face_checks(path, font, cmap, required, non_han, diff, source_uvs, recipe) 
         "differential_excluded": len(diff) - adopted,
     }
     return checks, summary
+
+
+def _fitted_kana_check(font, cmap, upem, min_side, hira_target, kata_target, keep_source):
+    def expected(code: int, target: int, hiragana: bool) -> int | None:
+        name = cmap.get(code)
+        if name is None:
+            return None
+        glyph = font["glyf"][name]
+        ink = int(glyph.xMax) - int(glyph.xMin)
+        if target - ink >= min_side * 2:
+            return target
+        if hiragana and ink + min_side * 2 < upem:
+            return ink + min_side * 2
+        return upem
+
+    samples = []
+    mismatches = []
+    for ch, target, hiragana in (
+        ("あ", hira_target, True),
+        ("い", hira_target, True),
+        ("う", hira_target, True),
+        ("ア", kata_target, False),
+        ("イ", kata_target, False),
+        ("ウ", kata_target, False),
+    ):
+        actual = font["hmtx"][cmap[ord(ch)]][0]
+        want = target if keep_source else expected(ord(ch), target, hiragana)
+        samples.append(f"{ch}:{actual}")
+        if want != actual:
+            mismatches.append(f"{ch}:{actual}!={want}")
+    return mismatches, samples
+
+
+def _palt_advance_check(font, recipe: dict, style: str) -> tuple[list[str], list[str]]:
+    """焼いた送りが、そのウェイト自身の palt と一致するかを見る。"""
+    spec = next(item for item in weight_specs(recipe) if item["style"] == style)
+    stem = kanji_stem(recipe, spec)
+    donor = TTFont(_source_path(recipe, "kana", style))
+    base = TTFont(_source(recipe, "kanji", stem))
+    try:
+        out = font.getBestCmap() or {}
+        samples = []
+        mismatches = []
+        pairs = [(ch, donor) for ch in "あいうくー"] + [(ch, base) for ch in "、。「"]
+        for ch, src in pairs:
+            code = ord(ch)
+            want = baked_advance(src, code)
+            name = out.get(code)
+            actual = None if name is None else font["hmtx"][name][0]
+            samples.append(f"{ch}:{actual}")
+            if actual != want:
+                mismatches.append(f"{ch}:{actual}!={want}")
+        return mismatches, samples
+    finally:
+        donor.close()
+        base.close()
+
+
+def _source(recipe: dict, key: str, file_name: str) -> Path:
+    return SOURCES / recipe["sources"][key].format(file=file_name)
+
+
+def _source_digit_check(path: Path, font, upem: int, recipe: dict, style: str) -> list[str]:
+    """英数字をベースのままにしたとき、送りが素材と一致するかを見る。"""
+    source = TTFont(_source_path(recipe, "kanji", style))
+    try:
+        src_cmap = source.getBestCmap() or {}
+        out_cmap = font.getBestCmap() or {}
+        fw = recipe["metrics"].get("fullwidth_alnum_advance_em")
+        digit_em = recipe["metrics"].get("fullwidth_digit_advance_em")
+        if recipe["policy"].get("fullwidth_digits") == "trim" and digit_em is not None:
+            fw_target = int(round(float(digit_em) * upem))
+            digit_trimmed = True
+        elif fw is not None:
+            fw_target = int(round(float(fw) * upem))
+            digit_trimmed = False
+        else:
+            fw_target = upem
+            digit_trimmed = False
+        errors = []
+        for char in ("0", "A", "０"):
+            code = ord(char)
+            if code not in src_cmap or code not in out_cmap:
+                errors.append(f"{char} missing")
+                continue
+            src_adv = source["hmtx"][src_cmap[code]][0]
+            out_adv = font["hmtx"][out_cmap[code]][0]
+            if char == "０" and (digit_trimmed or fw is not None):
+                want = fw_target
+            else:
+                want = src_adv
+            if out_adv != want:
+                errors.append(f"{char}:{out_adv}!={want}")
+        full = _shape(path, "０１２３４５６７８９", {})
+        advances = [pos.x_advance for pos in full[1]]
+        if any(adv != fw_target for adv in advances):
+            errors.append(f"fullwidth digits are not {fw_target}")
+        return errors
+    finally:
+        source.close()
 
 
 def _digit_contract(path: Path, upem: int) -> list[str]:
@@ -323,12 +446,19 @@ def _needs_ink(code: int) -> bool:
     return category not in {"Cc", "Cf", "Zs", "Zl", "Zp"}
 
 
-def _source_cmap(kind: str, style: str) -> set[int]:
-    if kind == "jp":
-        path = SOURCES / "upstream/noto/jp" / f"NotoSansJP-{style}.otf"
+def _source_path(recipe: dict, key: str, style: str) -> Path:
+    spec = next(item for item in weight_specs(recipe) if item["style"] == style)
+    if key in {"kanji", "extra_han"}:
+        file_name = kanji_stem(recipe, spec)
+        master = file_name
     else:
-        path = SOURCES / "upstream/noto/cjkjp" / f"NotoSansCJKjp-{style}.otf"
-    return set(TTFont(path, lazy=True).getBestCmap() or {})
+        file_name = style
+        master = _master_name(recipe, int(spec["class"]), key)
+    return SOURCES / recipe["sources"][key].format(file=file_name, master=master)
+
+
+def _source_cmap(recipe: dict, key: str, style: str) -> set[int]:
+    return set(TTFont(_source_path(recipe, key, style), lazy=True).getBestCmap() or {})
 
 
 def _check(name: str, status: str, detail: str) -> dict:
@@ -338,4 +468,4 @@ def _check(name: str, status: str, detail: str) -> dict:
 def _finish(checks: list[dict], faces: list[dict]) -> dict:
     counts = {status: sum(item["status"] == status for item in checks) for status in ("PASS", "FAIL", "NOT_RUN", "NA")}
     failed = [item for item in checks if item["status"] == "FAIL"]
-    return {"counts": counts, "failed": failed, "checks": checks, "faces": faces, "weights": [item["class"] for item in WEIGHTS]}
+    return {"counts": counts, "failed": failed, "checks": checks, "faces": faces}

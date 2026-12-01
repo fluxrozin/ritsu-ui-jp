@@ -6,12 +6,12 @@ import json
 
 from fontTools.ttLib import TTFont
 
-from ritsu_ui_jp.config import BUILD, SOURCES, WEIGHTS
+from ritsu_ui_jp.config import BUILD, SOURCES, load_recipe, weight_specs
 
 
 def inspect_sources():
     rows = []
-    for spec in WEIGHTS:
+    for spec in weight_specs(load_recipe()):
         rows.append(_row(SOURCES / "upstream/noto/jp" / f"NotoSansJP-{spec['file']}.otf", spec["class"]))
         rows.append(_row(SOURCES / "upstream/noto/cjkjp" / f"NotoSansCJKjp-{spec['file']}.otf", spec["class"]))
     rows.append(_row(SOURCES / "upstream/mplus/MPLUSU-VF.ttf", None))

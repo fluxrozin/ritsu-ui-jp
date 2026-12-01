@@ -148,3 +148,94 @@ sha256 = "2e98fd23a52d253db8612cd5942c8f2ff4111b21d2367050fdca91d8ccc374a0"
 path = "licenses/notosans-OFL.txt"
 url = "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/notosans/OFL.txt"
 sha256 = "cee9892f9f0cc8fe882c9e9537ee6a89621d86ee7ceaf70b02e2b2b1c25c061a"
+
+# 見本用。プリセットのビルドには未接続。タグ 2.005R とヒカリ角ゴ v0.93。
+[[file]]
+path = "upstream/source-han/jp/SourceHanSansJP-ExtraLight.otf"
+url = "https://github.com/adobe-fonts/source-han-sans/raw/2.005R/SubsetOTF/JP/SourceHanSansJP-ExtraLight.otf"
+sha256 = "19555d9afc67b53f6d266bb0268dd3b8890bb8c88c241ac85e037a6ff66a3c60"
+
+[[file]]
+path = "upstream/source-han/jp/SourceHanSansJP-Light.otf"
+url = "https://github.com/adobe-fonts/source-han-sans/raw/2.005R/SubsetOTF/JP/SourceHanSansJP-Light.otf"
+sha256 = "add5669f3ebb69ce21cff87a8a4c28388406fb07bd81b23d06c23d6461454988"
+
+[[file]]
+path = "upstream/source-han/jp/SourceHanSansJP-Normal.otf"
+url = "https://github.com/adobe-fonts/source-han-sans/raw/2.005R/SubsetOTF/JP/SourceHanSansJP-Normal.otf"
+sha256 = "5120e2d88d761c405c706e9b3dcbcb89fb888e41adfa5a1d170c146401f8a795"
+
+[[file]]
+path = "upstream/source-han/jp/SourceHanSansJP-Regular.otf"
+url = "https://github.com/adobe-fonts/source-han-sans/raw/2.005R/SubsetOTF/JP/SourceHanSansJP-Regular.otf"
+sha256 = "40d1b760d1135539f6b6e0ee2b9f415de6d97576f7676840b06306c7c190c074"
+
+[[file]]
+path = "upstream/source-han/jp/SourceHanSansJP-Medium.otf"
+url = "https://github.com/adobe-fonts/source-han-sans/raw/2.005R/SubsetOTF/JP/SourceHanSansJP-Medium.otf"
+sha256 = "5d39f8eaaa9ad2aed93166b0a4fc4a43ac82de8a5c6112992446c24d88b595f9"
+
+[[file]]
+path = "upstream/source-han/jp/SourceHanSansJP-Bold.otf"
+url = "https://github.com/adobe-fonts/source-han-sans/raw/2.005R/SubsetOTF/JP/SourceHanSansJP-Bold.otf"
+sha256 = "3a2722f94c97a53b172579a10ef8fc34b3fa8a6bb4f7947a2ec709ab647fb755"
+
+[[file]]
+path = "upstream/source-han/jp/SourceHanSansJP-Heavy.otf"
+url = "https://github.com/adobe-fonts/source-han-sans/raw/2.005R/SubsetOTF/JP/SourceHanSansJP-Heavy.otf"
+sha256 = "f875de9c62ace2082b90ab1da940f3e8ceffa933f500e49d205cb74e6e5d03bb"
+
+[[file]]
+path = "upstream/source-han/j/SourceHanSans-ExtraLight.otf"
+url = "https://github.com/adobe-fonts/source-han-sans/raw/2.005R/OTF/Japanese/SourceHanSans-ExtraLight.otf"
+sha256 = "0bfb4c23b9386b6cb58dc0963c79ce33d83df8cc6314dd2f7cbc88dd116365d9"
+
+[[file]]
+path = "upstream/source-han/j/SourceHanSans-Light.otf"
+url = "https://github.com/adobe-fonts/source-han-sans/raw/2.005R/OTF/Japanese/SourceHanSans-Light.otf"
+sha256 = "8df543f096d23f1e98350aa98d93ca1894db776d8b7baa5df76e29e2a7eb3371"
+
+[[file]]
+path = "upstream/source-han/j/SourceHanSans-Normal.otf"
+url = "https://github.com/adobe-fonts/source-han-sans/raw/2.005R/OTF/Japanese/SourceHanSans-Normal.otf"
+sha256 = "2e2875e2028430aaeb4c467a4b2a86ffde774243996556ba0769615caaa4e503"
+
+[[file]]
+path = "upstream/source-han/j/SourceHanSans-Regular.otf"
+url = "https://github.com/adobe-fonts/source-han-sans/raw/2.005R/OTF/Japanese/SourceHanSans-Regular.otf"
+sha256 = "6fe3b72967986ccdef600128752d1ade57c13c68129a548cdebe4c7d3c0f8543"
+
+[[file]]
+path = "upstream/source-han/j/SourceHanSans-Medium.otf"
+url = "https://github.com/adobe-fonts/source-han-sans/raw/2.005R/OTF/Japanese/SourceHanSans-Medium.otf"
+sha256 = "377372ded6fd6958c971cc69e8ac5ae2f97140a014f14f3dfc2f281cfb3d2a1b"
+
+[[file]]
+path = "upstream/source-han/j/SourceHanSans-Bold.otf"
+url = "https://github.com/adobe-fonts/source-han-sans/raw/2.005R/OTF/Japanese/SourceHanSans-Bold.otf"
+sha256 = "371a9376a7c4293cfc7dcd9b09ea29084ceb71abea494350b6d3d8825bb71700"
+
+[[file]]
+path = "upstream/source-han/j/SourceHanSans-Heavy.otf"
+url = "https://github.com/adobe-fonts/source-han-sans/raw/2.005R/OTF/Japanese/SourceHanSans-Heavy.otf"
+sha256 = "8fa22ee85d97f6d35131c819476a2b0d10efc2b35b4c11f6f081a79b527ec827"
+
+[[file]]
+path = "upstream/noto/sans/NotoSansSymbols[wght].ttf"
+url = "https://github.com/google/fonts/raw/main/ofl/notosanssymbols/NotoSansSymbols%5Bwght%5D.ttf"
+sha256 = "f7e7e04b4a24b6c78893d50cbfd2b2f6cae49617ab047bfef668d252adb128f7"
+
+[[file]]
+path = "upstream/noto/sans/NotoSansSymbols2-Regular.ttf"
+url = "https://github.com/google/fonts/raw/main/ofl/notosanssymbols2/NotoSansSymbols2-Regular.ttf"
+sha256 = "7d5fb73b7ca67a6798101741f5d280a3d016a56a197afcd4199dbb57b4b82a21"
+
+[[file]]
+path = "upstream/glow/GlowSansJ-Condensed-v0.93.zip"
+url = "https://github.com/welai/glow-sans/releases/download/v0.93/GlowSansJ-Condensed-v0.93.zip"
+sha256 = "3b6d38f707d204a2e8341b06ff0402dd9bb7daa095a6d5ab9da132c1966597b5"
+
+[[file]]
+path = "licenses/source-han-sans-LICENSE.txt"
+url = "https://raw.githubusercontent.com/adobe-fonts/source-han-sans/2.005R/LICENSE.txt"
+sha256 = "fcac737e761ec63dbfbdce11030a1780161920d80315edba9c8beff1c2bac5a2"

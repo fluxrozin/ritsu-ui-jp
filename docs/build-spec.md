@@ -1,63 +1,67 @@
 # 律ゴシック UI — 生成・検証仕様
 
-状態：実装前・文書簡素化案（2026-11-30）。製品の必須条件は `font-spec.md` に従う。内部設計は試作結果に応じて変更可能。生成ツールは本フォント専用でよい。
+状態：製品候補はプリセット 6。製品の条件は `font-spec.md` に従う。生成ツールはこのフォント専用。
 
-## 1. 最小構成
+## 1. 構成
 
-- WSL2 Ubuntu 24.04/Linux、Python/uv を基本とする。既存設定はPython 3.14。fontTools、HarfBuzz/uharfbuzz、FreeType、Brotli、OTS、FontBakery、pytestを必要に応じて採用。互換性を先に試験しPython・外部ツール・依存を固定する。必要時だけFontForge/AFDKO等を利用。Windowsは描画検証環境。
-- `sources.lock.toml`：公式配布URL、版、ファイル/face、SHA-256、権利情報、UCD/JIS/Emoji等の入力版を固定。上流原本を非破壊で保持し、ハッシュ・ライセンス・RFNを検査。取得物を暗黙更新しない。
-- `recipes/ritsu-ui-jp.toml`：採用素材、文字群/範囲/個別選択、例外と優先順位、ウェイト/軸、UPM、輪郭変換、幅・配置・行高・ヒント、機能、グリフ予算、検証基準。試作設定と正式採用設定を区別。未知キー・型不正・競合・必須未確定を正式ビルドでは拒否。
-- `data/`：固定文字集合・優先順位・個別例外・コーパス等。入力と期待値は生成結果から逆算しない。`src/` は必要なモジュールだけ、`tests/` は小型fixtureと実物回帰。`work/`・`build/`・`dist/` は生成物用で原則Git対象外。
-- 実装する操作は素材調査、ビルド、検証、見本作成、ローカル配布候補作成。単一スクリプトや少数CLIから始めてよい。実際のコマンドはREADMEへ記載。汎用設定エンジン、固定多数サブコマンド、キャッシュ、並列化、プラグイン、独自IRは必要性が実証された場合のみ。
+- WSL2 Ubuntu 上の Linux、Python 3.14、uv。依存は fontTools、uharfbuzz、freetype-py、Brotli、Pillow、skia-pathops、pytest。OTS と FontBakery は未導入で、`validate` は実行しない。Windows は描画の確認環境であり、この環境からは実行しない。
+- `configs/sources.lock.toml`：配布 URL、版、SHA-256。ハッシュが違うファイルは使わない。取得物は暗黙に更新しない。
+- `configs/recipe.toml` の `active` が製品候補。中身は `configs/presets/<id>.toml`。未知の処理の種類はビルドを止める。
+- `data/corpus.txt` は見本文であり、文字集合の定義ではない。文字集合はロックした UCD と素材の cmap から毎回計算する。プロパティ名、追加符号、スタイル名、name テーブルの固定文、必須機能はプリセットにある。`src/` が生成、`tests/` が契約テスト。`build/` と `dist/` は生成物で、Git の対象にしない。
 
-## 2. 制作処理の契約
+コマンドは `uv run ritsu-ui-jp` の `fetch`、`inspect`、`plan`、`build`、`validate`、`specimen`、`package`、`repro`。
 
-1. **調査**：全素材のcmap、UVS、グリフ数、輪郭形式、UPM、軸/ウェイト、主要メトリクス、GSUB/GPOS/GDEF、ライセンスを実測し、インベントリを出力。素材候補を比較する。
-2. **正規化**：対象ウェイトを静的化し、必要なUPM・輪郭変換を行う。原本、意匠無変更対照（同じ全体変換のみ）、製品候補を比較。丸め、曲線誤差、ヒントを検査。素材間GIDの同一性を仮定しない。
-3. **選択**：承認済み文字集合と優先順位で直接符号化文字・UVSを選ぶ。原則として漢字ベースを維持し、文字種別置換と個別例外を適用。未解決衝突・必須欠落をエラーにする。共有グリフの変更が非対象に及ぶなら分離し、参照を適切に再配線する。
-4. **閉包・予算**：複合グリフ、UVS、採用GSUB/GPOS/GDEF等の必要参照を含む依存閉包を各ウェイトで計算。必須閉包を確保し、候補順に限界増分を実測。`0 < soft <= 65535`、各face `numGlyphs <= 65535` を独立に検査。ソフト超過の必須集合は報告して再評価、ハード超過は停止。候補を採用したらroots/closureを更新し、共有による増分減少で入る保留候補を決定的に再評価する。必須や機能を予算の都合で削らない。
-5. **合成・調整**：Noto Sans JPの構造を保持する方式と選択的再構築方式を試作比較し、必要最小限の手段を採用。既存ライブラリで実現できる処理は再実装しない。アウトライン、送り、位置、アンカー、縦メトリクスを整合させる。非対象字形・意味を守り、承認済み例外以外の変化を検出する。
-6. **レイアウト**：保持・再構築する機能を実フォントで決める。script/lang、lookup順、依存、文脈/クラス、mark/mkmk、GDEF、locl、縦書き、機能組合せを検査。置換先への必要参照を明示的に結ぶ。未知・未対応lookupが必須に影響する場合は停止。GSUB/GPOSオフセット、cmap format 4/12/14、複合参照、グリフ上限等を検査。汎用レイアウト変換エンジンの完成を目標にしない。
-7. **書出し**：TTFを保存・再読込し、命名、ウェイトリンク、メトリクス、cmap、GSUB/GPOS/GDEF等を検証。合格対象TTFからWOFF2を作り復号後の意味を比較。GID/並び、時刻等を決定的に扱う。補完が必要な場合は主とは独立して生成・検証する。
+## 2. ビルドの手順
 
-素材・レシピ・データ・環境の識別情報と、文字/UVSごとの素材face・原グリフ・変換・採否理由、依存閉包、各face実数を機械可読で残す。入力の変化で古い検証結果を流用しない。失敗・中断・並行実行で正式成果物を破損しないよう、試作用作業ディレクトリと正式候補を分離し、成功時のみ置き換える。欠落・異常は明確に失敗扱いとする。
+製品候補の各ウェイトは、次の順で一つの静的 TTF にする。
 
-## 3. 必須検証（実行可能なテストを正とする）
+1. 源ノ角ゴシック JP の CFF を読み、グリフ順を保って TrueType にする。許容誤差はレシピの `curves.max_error`。
+2. 仮名199字をヒカリ角ゴの輪郭と `palt` で置き、横書き cmap の対象グリフには源ノ角ゴシックの `palt` を一度焼く。全角数字を 0.85 em にし、全角空白の送りを 0.85 em にする。
+3. 必須漢字のうち JP に無い字を先に、続けて任意差分を、源ノ角ゴシック日本語版から足す。1 字につきグリフを 1 つ足し、この追加では 65,535 を超えない。必須が収まらなければ止める。
+4. JAN 以外の `locl` と行き先グリフを、同じウェイトの源ノ角ゴシック日本語版から写す。この追加は手順 3 の停止のあとで、最終グリフ数は `validate` が 65,535 以下かを見る。
+5. cmap に無い記号を、レシピの記号素材の順に、63,000 グリフまで足す。
+6. M PLUS U から `mkmk` を写す。カーニングは仮名が絡む組だけヒカリ角ゴにし、ほかは源ノ角ゴシックを残す。`palt` `halt` `vpal` `vhal` `hwid` `fwid` `pwid` を外す。
+7. 名前、ウェイト、行箱を設定し、一時ファイルへ書く。TTF と WOFF2 を読み戻せたときだけ `dist/presets/<id>/` を置き換える。
 
-| 検査           | 合格条件・証拠                                                                                                                                                                                                           |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 入力           | 素材・権利・固定版・ハッシュ、レシピ・型・参照の妥当性。不正入力は停止                                                                                                                                                   |
-| 文字・UVS      | 独立した期待集合・素材cmap/UVSと各faceを全件比較。期待字形・default/non-defaultの意味と描画を検証。欠落・誤割当なし                                                                                                      |
-| 輪郭と依存     | 全輪郭・bbox・advance・複合参照・テーブルの妥当性。空白/制御は正当な例外のみ。無変更対照と非対象全グリフ・機能を比較。変更対象は承認値と照合                                                                             |
-| 予算と差分     | 独立に集合・候補分類・依存・各face実グリフ数を再計算。採否理由・収録率と一致                                                                                                                                             |
-| 数字           | 0〜9、111111/000000/888888/0123456789、既定・tnum・pnum・採用zero組合せ。幅・字形・整列を確認                                                                                                                            |
-| シェーピング   | HarfBuzzで必須/採用機能のscript/lang/方向/既定/切替/組合せ、glyph・advance・offset・cluster。NFC/NFD、濁点、結合、locl、顔文字、採用縦書き・上下付きを検査                                                               |
-| 構造・形式     | TTF/WOFF2の再読込、OTS、固定版FontBakery適用プロファイル。未解決FAIL/ERRORなし。形式間の意味等価                                                                                                                         |
-| 実機・意匠     | Windows 11のDirectWrite/GDI/Chromium、12〜16px相当を含む代表サイズ、DPI、行高、欠け、密度、識別性、混植、数値、ファミリー選択、ウェイト、ロード、顔文字とカラー絵文字。Android/iOSも推奨。環境・画像・比較値・所見を記録 |
-| 再現性・異常系 | 異なる作業ディレクトリでクリーンビルド2回、生成フォントSHA-256一致。失敗/中断/異常入力/破損/未実施で配布不可。既存候補を壊さない                                                                                         |
-| 配布・補完     | 同一ハッシュの合格・承認と権利・配布文書の整合。補完採用時は単体/主単体/明示フォールバックを別検証                                                                                                                       |
+素材に無い仮名199字、未対応の処理、必須漢字が上限に収まらない場合は失敗とする。200 と 800 は作らない。GID が素材間で同じとは仮定しない。
 
-期待字形は生成時の割当表をそのまま信用せず、固定素材のUnicode/UVSから独立取得し、承認変換後の輪郭または描画を照合する。誤割当・UVS破損・機能喪失・共有グリフの副作用を意図的に入れたfixtureで検出できることを確認する。数値閾値・コーパス・見本は試作から確定。期待値変更で不具合を隠さない。実機未実施は明記し、未検証を合格扱いしない。
+## 3. 検査
 
-成果物は試作TTF、比較見本（HTML等）、最終TTF/WOFF2、素材ロックとレシピ、カバレッジ/由来/予算/検証の機械可読結果、必要な配布文書。手書きの重複報告書は不要。重要な判断・例外・承認は該当データまたは短い判断記録で残す。
+`validate` が各 TTF に対して記録するもの。
 
-## 4. 開発順序（進捗管理文書は作らない）
+| 検査 | 合格 |
+| ---- | ---- |
+| 必須漢字・必須非漢字 | 源ノ角ゴシック JP と Unihan から独立に計算した集合が cmap にある |
+| コーパス | `data/corpus.txt` の文字が cmap にある |
+| 輪郭 | 必須文字が `.notdef` や空輪郭ではない |
+| グリフ数 | 65,535 以下 |
+| UVS | 源ノ角ゴシック JP の UVS と一致 |
+| 機能 | `kern` `ccmp` `mark` `locl` `mkmk` があり、外すと決めた機能が残っていない |
+| 名前 | 英語の組版ファミリー名に Ritsu UI JP があり、name ID 1 に Noto が無い |
+| 送り | 漢字は 1 em。仮名と約物の標本は、そのウェイトの `palt` を焼いた値。全角空白と全角数字はレシピの値。半角数字は源ノ角ゴシック JP のまま |
+| 組版 | `か` と結合用濁点は 1 グリフ。`mkmk` のオンとオフで位置が変わる |
+| WOFF2 | cmap、グリフ数、hmtx が TTF と一致 |
+| ウェイト間 | cmap が一致 |
 
-1. 公式素材取得、環境と権利・形式・必須閉包・グリフ予算の確認。既存手法の調査。
-2. **最初のRegular試作**：Noto Sans JPをベースに少数〜主要かな・英数字を合成。既定等幅/pnum、結合、locl、UVS、書出しの成立を実証。必要なら方式を変更する。
-3. 意匠比較：UD素材、かな幅85/90/95%、約物・欧文・数字・行高・ヒントを比較し、WindowsのUI見本で評価。最終採用は証拠付きで承認を得る。
-4. 必須非漢字・顔文字・UVS・任意機能の具体化、追加漢字の予算内収録。必須集合の成立を確認し、Regular全体を完成に近づける。
-5. Bold、その他承認対象ウェイトへ展開。正式素材・レシピ・期待値・依存固定、再現ビルドと全検証を整える。必要な機能のみコード化する。
-6. 全ウェイトの受入、実機・ライセンス、配布候補作成。補完は必要な場合に限り別途。明示許可のない公開・Git操作は行わない。
+実行しないものは不合格にしない。`windows`、`android-ios`、`visual-approval` は NOT_RUN として残す。OTS と FontBakery は未実施であり、公開条件からは外していない。
 
-途中の試作・内部実装は自律実行してよい。必須契約が達成不能なら原因・代替案を示し、未承認の仕様緩和をしない。技術成立前に大規模な設計・汎用化を行わない。
+`repro` は別ディレクトリで 2 回ビルドし、TTF の SHA-256 を比べる。一致しないときは失敗。`package` は同じ出力先に OFL と `SHA256SUMS` を書く。
 
-## 5. 先行技術・一次資料
+期待する送りは、生成時の割当表ではなく、固定した素材の `palt` と advance から計算する。テストの期待値を、不具合に合わせて書き換えない。
 
-対象工程だけ固定版で実査し、参照先・該当ファイル・手法・権利・採否を簡潔に記録する。先行文書の候補は実査済みという意味ではない。コードと輪郭の再利用権利は独立確認する。
+## 4. 試行
 
-- [Noto CJK](https://github.com/notofonts/noto-cjk)：地域face・文字集合・レイアウト・ウェイト。
-- [BIZ UD](https://github.com/googlefonts/morisawa-biz-ud-gothic)、[M PLUS](https://github.com/coz-m/MPLUS_FONTS)、[IBM Plex](https://github.com/IBM/plex)：UD比較、ウェイト、混植、命名。
-- [Tsim Sans](https://github.com/blueset/tsim-sans)、[Glow Sans](https://github.com/welai/glow-sans)、[Notofit JP](https://github.com/PocoPota/notofit-jp)：paltの既定幅化、カテゴリ別調整、約物・例外・回帰。
-- [OFL Font Baker](https://github.com/yamatoiizuka/ofl-font-baker)、[PlemolJP](https://github.com/yuru7/PlemolJP)、[Bizin Gothic](https://github.com/yuru7/bizin-gothic)、[UDEV Gothic](https://github.com/yuru7/udev-gothic)：選択合成・メタデータ・ビルド。GUIや完全等幅化は模倣しない。OFL Font Bakerのコード・依存・GUIは版ごとに権利確認。Migu1Cは初期の正式参照対象外。
-- [OpenType仕様](https://learn.microsoft.com/en-us/typography/opentype/spec/)、[UCD](https://www.unicode.org/reports/tr44/)、[IVD](https://www.unicode.org/ivd/)、[Emoji](https://www.unicode.org/reports/tr51/)、[SIL OFL](https://openfontlicense.org/)、[fontTools](https://fonttools.readthedocs.io/)、[Google Fonts metrics](https://googlefonts.github.io/gf-guide/metrics.html)。
+次の試行は製品候補のプリセットをコピーする。`active` を変えるのは、製品候補を替えるときだけ。処理の種類を未知の値にするとビルドは止まる。
+
+公開前に残るのは、Windows を含む実機、OTS、FontBakery、`repro` の記録。明示のない公開と Git 操作はしない。
+
+## 5. 先行技術
+
+採用した素材の権利はロックと OFL で確認する。次は手法の参照であり、コードの流用は別途確認する。
+
+- [Source Han Sans](https://github.com/adobe-fonts/source-han-sans)、[Noto CJK](https://github.com/notofonts/noto-cjk)：地域 face、文字集合、レイアウト。製品候補の漢字は Source Han Sans 2.005。
+- [Glow Sans](https://github.com/welai/glow-sans)：仮名の `palt` を既定の送りにする。製品候補の仮名は J Condensed v0.93。
+- [M PLUS](https://github.com/coz-m/MPLUS_FONTS)：`mkmk`。仮名と英数字の候補としては不採用。
+- [BIZ UD](https://github.com/googlefonts/morisawa-biz-ud-gothic)：比較のみ。製品候補には使わない。
+- [Tsim Sans](https://github.com/blueset/tsim-sans)、[Notofit JP](https://github.com/PocoPota/notofit-jp)、[PlemolJP](https://github.com/yuru7/PlemolJP)、[Bizin Gothic](https://github.com/yuru7/bizin-gothic)、[UDEV Gothic](https://github.com/yuru7/udev-gothic)：合成と幅調整の参照。製品候補の素材ではない。
+- [OpenType](https://learn.microsoft.com/en-us/typography/opentype/spec/)、[UCD](https://www.unicode.org/reports/tr44/)、[SIL OFL](https://openfontlicense.org/)、[fontTools](https://fonttools.readthedocs.io/)。
