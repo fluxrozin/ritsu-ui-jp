@@ -7,8 +7,8 @@ import hashlib
 import json
 from pathlib import Path
 
-from ritsu_ui_jp.build import build_all, license_header
-from ritsu_ui_jp.config import BUILD, LOCK_PATH, SOURCES, dist_dir, load_lock, load_preset, load_recipe
+from ritsu_ui_jp.build import build_all, license_body, license_header
+from ritsu_ui_jp.config import BUILD, dist_dir, load_preset, load_recipe
 from ritsu_ui_jp.fetch import fetch
 from ritsu_ui_jp.inspect import inspect_sources
 from ritsu_ui_jp.specimen import write_specimens
@@ -56,6 +56,8 @@ def main(argv: list[str] | None = None) -> None:
         print(json.dumps(report["counts"], ensure_ascii=False))
         for item in report["failed"]:
             print(f"FAIL {item['name']}: {item['detail']}")
+        if report["failed"]:
+            raise SystemExit(1)
     elif args.command == "specimen":
         print(write_specimens(args.preset))
     elif args.command == "package":
@@ -73,8 +75,8 @@ def main(argv: list[str] | None = None) -> None:
 def _package() -> None:
     dist = dist_dir()
     dist.mkdir(parents=True, exist_ok=True)
-    body = (SOURCES / "licenses/noto-cjk-LICENSE").read_text(encoding="utf-8")
-    (dist / "OFL.txt").write_text(license_header(load_recipe()) + body, encoding="utf-8")
+    recipe = load_recipe()
+    (dist / "OFL.txt").write_text(license_header(recipe) + license_body(recipe), encoding="utf-8")
     lines = []
     for path in sorted(dist.iterdir()):
         if path.is_file() and path.name != "SHA256SUMS":

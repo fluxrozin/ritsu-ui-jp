@@ -1,5 +1,6 @@
 import tomllib
 
+import pytest
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont
 
@@ -177,3 +178,178 @@ def test_diagonal_ratio_sees_a_stroke():
         slash[y * pitch + y] = 255
     assert ratio_from_bitmap(blank, width, rows, pitch) == 0
     assert ratio_from_bitmap(slash, width, rows, pitch) > 0.5
+
+
+def test_slash_class_zero_kerning_is_kept():
+    from ritsu_ui_jp.layout import extract_kern_pairs
+
+    font = TTFont("sources/upstream/source-han/jp/SourceHanSansJP-Regular.otf")
+    try:
+        cmap = font.getBestCmap()
+        pairs = extract_kern_pairs(font)
+        assert pairs[(cmap[ord("/")], cmap[ord("A")])] == -45
+    finally:
+        font.close()
+
+
+def test_added_kanji_locl_follows_unicode():
+    from ritsu_ui_jp.build import resolve_locl_endpoints
+
+    jp = TTFont("sources/upstream/source-han/jp/SourceHanSansJP-Regular.otf", lazy=True)
+    full = TTFont("sources/upstream/source-han/j/SourceHanSans-Regular.otf", lazy=True)
+    try:
+        base = dict(jp.getBestCmap())
+        present = set(jp.getGlyphOrder())
+        source_cmap = full.getBestCmap()
+        codes: dict[str, set[int]] = {}
+        for code, name in source_cmap.items():
+            codes.setdefault(name, set()).add(code)
+        assert 0x553E not in base
+        base[0x553E] = "uni553E"
+        present.add("uni553E")
+        src_name = source_cmap[0x553E]
+        matched = []
+        for src, dst in _locl_pairs(full):
+            if 0x553E not in codes.get(src, set()):
+                continue
+            resolved = resolve_locl_endpoints(src, dst, codes, base, present)
+            assert resolved is not None
+            assert resolved[0] == "uni553E"
+            matched.append(resolved)
+        assert any(item[2] for item in matched)
+        assert any(not item[2] for item in matched)
+        jp_names = set(jp.getGlyphOrder())
+        assert all(item[1] not in jp_names for item in matched if item[2])
+        assert all(item[1] in jp_names for item in matched if not item[2])
+        direct = resolve_locl_endpoints(
+            source_cmap[0x76F4],
+            source_cmap[0x76F4],
+            codes,
+            jp.getBestCmap(),
+            set(jp.getGlyphOrder()),
+        )
+        assert direct is not None
+        assert direct[0] == jp.getBestCmap()[0x76F4]
+        assert src_name not in set(jp.getGlyphOrder())
+    finally:
+        jp.close()
+        full.close()
+
+
+def _locl_pairs(font):
+    table = font["GSUB"].table
+    seen = set()
+    for script in table.ScriptList.ScriptRecord:
+        for lang in script.Script.LangSysRecord:
+            if lang.LangSysTag.strip() == "JAN":
+                continue
+            for index in lang.LangSys.FeatureIndex:
+                record = table.FeatureList.FeatureRecord[index]
+                if record.FeatureTag != "locl":
+                    continue
+                for lookup_id in record.Feature.LookupListIndex:
+                    lookup = table.LookupList.Lookup[lookup_id]
+                    subtables = [item.ExtSubTable for item in lookup.SubTable] if lookup.LookupType == 7 else list(lookup.SubTable)
+                    for subtable in subtables:
+                        mapping = getattr(subtable, "mapping", None)
+                        if not mapping:
+                            continue
+                        for pair in mapping.items():
+                            if pair not in seen:
+                                seen.add(pair)
+                                yield pair
+
+
+def test_layout_records_are_sorted_after_append():
+    from fontTools.otlLib.builder import buildLookup, buildSingleSubstSubtable
+
+    from ritsu_ui_jp.layout import install_localized_feature, normalize_layout
+
+    font = TTFont("sources/upstream/source-han/jp/SourceHanSansJP-Regular.otf")
+    try:
+        lookup = buildLookup([buildSingleSubstSubtable({"a": "b"})], flags=0, table="GSUB")
+        install_localized_feature(font, "hang", "ZHS ", "locl", [lookup])
+        normalize_layout(font)
+        gsub = font["GSUB"].table
+        scripts = [record.ScriptTag for record in gsub.ScriptList.ScriptRecord]
+        features = [record.FeatureTag for record in gsub.FeatureList.FeatureRecord]
+        assert list(scripts) == sorted(scripts)
+        assert list(features) == sorted(features)
+        assert scripts.index("hang") < scripts.index("hani")
+        hang = next(record.Script for record in gsub.ScriptList.ScriptRecord if record.ScriptTag == "hang")
+        locl_index = hang.LangSysRecord[0].LangSys.FeatureIndex[0]
+        assert gsub.FeatureList.FeatureRecord[locl_index].FeatureTag == "locl"
+    finally:
+        font.close()
+
+
+def test_non_ribbi_style_sets_regular_bit():
+    from ritsu_ui_jp.layout import apply_style_bits
+
+    font = TTFont("sources/upstream/source-han/jp/SourceHanSansJP-Regular.otf")
+    try:
+        info = {"fs_type": 0, "vendor_id": "RITU", "use_typo_metrics": False, "revision": 0.1}
+        apply_style_bits(font, 100, "Thin", info)
+        assert font["OS/2"].fsSelection & (1 << 6)
+        assert not font["OS/2"].fsSelection & (1 << 5)
+        apply_style_bits(font, 700, "Bold", info)
+        assert font["OS/2"].fsSelection & (1 << 5)
+        assert not font["OS/2"].fsSelection & (1 << 6)
+    finally:
+        font.close()
+
+
+def test_replaced_glyph_keeps_vertical_origin():
+    from copy import deepcopy
+
+    from ritsu_ui_jp.build import _install
+    from ritsu_ui_jp.convert import shift_glyph
+
+    font = TTFont("sources/upstream/noto/sans/NotoSansSymbols2-Regular.ttf")
+    try:
+        name = next(item for item in font.getGlyphOrder() if font["glyf"][item].numberOfContours > 0)
+        old = font["glyf"][name]
+        old_ymax = int(old.yMax)
+        old_tsb = int(font["vmtx"][name][1])
+        moved = deepcopy(old)
+        shift_glyph(moved, 0, 15)
+        _install(font, name, moved, font["hmtx"][name][0], new=False)
+        assert font["vmtx"][name][1] == old_tsb - (int(moved.yMax) - old_ymax)
+        assert font["vmtx"][name][1] + int(moved.yMax) == old_tsb + old_ymax
+    finally:
+        font.close()
+
+
+def test_weight_check_requires_every_public_face(tmp_path):
+    from ritsu_ui_jp.validate import _weight_check
+
+    recipe = load_preset("6")
+    regular = tmp_path / "RitsuUIJP-Regular.ttf"
+    regular.write_bytes(b"")
+    check = _weight_check([regular], recipe)
+    assert check["status"] == "FAIL"
+    assert "Thin" in check["detail"]
+
+
+def test_validate_command_exits_nonzero_on_failure(monkeypatch):
+    from ritsu_ui_jp.__main__ import main
+
+    monkeypatch.setattr(
+        "ritsu_ui_jp.__main__.validate",
+        lambda *args, **kwargs: {"counts": {"FAIL": 1}, "failed": [{"name": "weights", "detail": "missing Thin"}]},
+    )
+    with pytest.raises(SystemExit) as caught:
+        main(["validate"])
+    assert caught.value.code == 1
+
+
+def test_candidate_license_names_source_han_and_symbols():
+    from ritsu_ui_jp.build import _copyright_for, license_body
+    from ritsu_ui_jp.config import load_lock
+
+    recipe = load_preset("6")
+    assert "Name 'Source'" in license_body(recipe)
+    assert "notofonts/symbols" in _copyright_for(recipe)
+    for item in load_lock()["file"]:
+        if "NotoSansSymbols" in item["path"]:
+            assert "raw/main/" not in item["url"]

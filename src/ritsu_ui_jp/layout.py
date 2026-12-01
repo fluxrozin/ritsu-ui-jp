@@ -258,7 +258,7 @@ def apply_style_bits(font, weight_class: int, style: str, info: dict) -> None:
     selection = os2.fsSelection & ~italic & ~bold & ~regular & ~use_typo
     if style == "Bold":
         selection |= bold
-    elif style == "Regular":
+    else:
         selection |= regular
     if info["use_typo_metrics"]:
         selection |= use_typo
@@ -421,15 +421,56 @@ def _x_advance(value) -> int:
     return int(getattr(value, "XAdvance", 0) or 0)
 
 
+def normalize_layout(font) -> None:
+    """Script、LangSys、Feature をタグ順にし、機能インデックスを振り直す。"""
+    for name in ("GSUB", "GPOS"):
+        if name in font:
+            _normalize_layout_table(font[name].table)
+
+
+def _normalize_layout_table(table) -> None:
+    if table is None or not getattr(table, "FeatureList", None):
+        return
+    records = list(table.FeatureList.FeatureRecord)
+    order = sorted(range(len(records)), key=lambda index: (str(records[index].FeatureTag), index))
+    mapping = {old: new for new, old in enumerate(order)}
+    table.FeatureList.FeatureRecord = [records[index] for index in order]
+    table.FeatureList.FeatureCount = len(records)
+    scripts = sorted(table.ScriptList.ScriptRecord, key=lambda record: str(record.ScriptTag))
+    table.ScriptList.ScriptRecord = scripts
+    table.ScriptList.ScriptCount = len(scripts)
+    for record in scripts:
+        langs = sorted(record.Script.LangSysRecord, key=lambda item: str(item.LangSysTag))
+        record.Script.LangSysRecord = langs
+        record.Script.LangSysCount = len(langs)
+        _remap_feature_indices(record.Script.DefaultLangSys, mapping)
+        for lang in langs:
+            _remap_feature_indices(lang.LangSys, mapping)
+
+
+def _remap_feature_indices(langsys, mapping: dict[int, int]) -> None:
+    if langsys is None:
+        return
+    if langsys.ReqFeatureIndex != 65535:
+        langsys.ReqFeatureIndex = mapping.get(langsys.ReqFeatureIndex, 65535)
+    kept = sorted({mapping[index] for index in langsys.FeatureIndex if index in mapping})
+    langsys.FeatureIndex = kept
+    langsys.FeatureCount = len(kept)
+
+
 def _class_pairs(subtable) -> dict[tuple[str, str], int]:
     pairs: dict[tuple[str, str], int] = {}
     class1 = _buckets(subtable.ClassDef1)
     class2 = _buckets(subtable.ClassDef2)
+    # Class 0 は Coverage にあるが ClassDef に無いグリフ。後側の class 0 は未登録の全グリフを指すため展開しない。
+    uncovered = [name for name in subtable.Coverage.glyphs if name not in subtable.ClassDef1.classDefs]
+    if uncovered:
+        class1[0] = uncovered
     for index1, record in enumerate(subtable.Class1Record):
-        if index1 == 0 or index1 not in class1:
+        if index1 not in class1:
             continue
         for index2, value in enumerate(record.Class2Record):
-            if index2 == 0 or index2 not in class2:
+            if index2 not in class2:
                 continue
             advance = _x_advance(value.Value1) + _x_advance(getattr(value, "Value2", None))
             if not advance:

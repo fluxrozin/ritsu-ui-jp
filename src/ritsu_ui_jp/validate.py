@@ -29,6 +29,7 @@ def validate(dist: Path | None = None, recipe: dict | None = None) -> dict:
     checks: list[dict] = []
     faces = []
     paths = sorted(dist.glob("RitsuUIJP-*.ttf"))
+    checks.append(_weight_check(paths, recipe))
     if not paths:
         checks.append(_check("fonts", "FAIL", "TTF がありません"))
         return _finish(checks, faces)
@@ -459,6 +460,27 @@ def _source_path(recipe: dict, key: str, style: str) -> Path:
 
 def _source_cmap(recipe: dict, key: str, style: str) -> set[int]:
     return set(TTFont(_source_path(recipe, key, style), lazy=True).getBestCmap() or {})
+
+
+def _weight_check(paths: list[Path], recipe: dict) -> dict:
+    """公開ウェイトのスタイルが、過不足なく出力にあるかを見る。"""
+    present = {int(item) for item in recipe["weights"]["present"]}
+    expected = [
+        str(item["style"])
+        for item in weight_specs(recipe)
+        if int(item["class"]) in present
+    ]
+    found = {path.stem.split("-", 1)[1] for path in paths}
+    missing = [style for style in expected if style not in found]
+    extra = sorted(found - set(expected))
+    if not missing and not extra:
+        return _check("weights", "PASS", f"{len(expected)} faces")
+    detail = []
+    if missing:
+        detail.append("missing " + " ".join(missing))
+    if extra:
+        detail.append("extra " + " ".join(extra))
+    return _check("weights", "FAIL", "; ".join(detail))
 
 
 def _check(name: str, status: str, detail: str) -> dict:

@@ -24,6 +24,7 @@ from ritsu_ui_jp.layout import (
     drop_features,
     extract_kern_pairs,
     fit_vertical_metrics,
+    normalize_layout,
     palt_adjustments,
     glyph_unicode,
     map_pairs_by_unicode,
@@ -229,6 +230,7 @@ def build_face(recipe: dict, plan: dict, spec: dict, out_dir: Path) -> dict:
     for table_name in ("GSUB", "GPOS"):
         if table_name in base:
             dropped.extend(drop_features(base[table_name].table, set(recipe["policy"]["drop_features"])))
+    normalize_layout(base)
     info = dict(recipe["names"])
     info["copyright"] = _copyright_for(recipe)
     info["manufacturer"] = _manufacturer(recipe)
@@ -660,6 +662,36 @@ def _repertoire_note(recipe: dict) -> str:
     return "拡張漢字は源ノ角ゴシック 2.005 の日本語版。記号全件、絵文字、地域別 locl、日本語版に無い漢字は未収録"
 
 
+def resolve_locl_endpoints(
+    src_name: str,
+    dst_name: str,
+    source_codes: dict[str, set[int]],
+    base_cmap: dict[int, str],
+    present: set[str],
+) -> tuple[str, str, bool] | None:
+    """出力グリフ名へ写す。戻り値は入力、行き先、行き先の輪郭をコピーするか。"""
+    src = _locl_output_glyph(src_name, source_codes, base_cmap, present)
+    if src is None:
+        return None
+    dst = _locl_output_glyph(dst_name, source_codes, base_cmap, present)
+    if dst is None:
+        return src, dst_name, True
+    return src, dst, False
+
+
+def _locl_output_glyph(
+    name: str, source_codes: dict[str, set[int]], base_cmap: dict[int, str], present: set[str]
+) -> str | None:
+    """完全版のグリフを、符号位置か同名グリフで出力側へ対応させる。"""
+    for code in sorted(source_codes.get(name, ())):
+        found = base_cmap.get(code)
+        if found:
+            return found
+    if name in present:
+        return name
+    return None
+
+
 def _import_regional_locl(font: TTFont, source: TTFont, recipe: dict) -> None:
     """JAN 以外の locl と、その行き先グリフを日本語版から写す。"""
     if "GSUB" not in source:
@@ -683,6 +715,10 @@ def _import_regional_locl(font: TTFont, source: TTFont, recipe: dict) -> None:
             if ids:
                 jobs.append((script.ScriptTag, lang_tag, ids))
                 lookup_ids.extend(ids)
+    source_codes: dict[str, set[int]] = {}
+    for code, name in _cmap(source).items():
+        source_codes.setdefault(name, set()).add(code)
+    base_cmap = _cmap(font)
     mappings: dict[int, dict[str, str]] = {}
     needed: set[str] = set()
     for lookup_id in dict.fromkeys(lookup_ids):
@@ -693,10 +729,14 @@ def _import_regional_locl(font: TTFont, source: TTFont, recipe: dict) -> None:
             if subtable.LookupType != 1 or not hasattr(subtable, "mapping"):
                 continue
             for src_name, dst_name in subtable.mapping.items():
-                if src_name not in present or dst_name not in source_names:
+                if dst_name not in source_names:
                     continue
-                mapping[src_name] = dst_name
-                if dst_name not in present:
+                resolved = resolve_locl_endpoints(src_name, dst_name, source_codes, base_cmap, present)
+                if resolved is None:
+                    continue
+                out_src, out_dst, copy = resolved
+                mapping[out_src] = out_dst
+                if copy:
                     needed.add(dst_name)
         mappings[lookup_id] = mapping
     hard = int(recipe["limits"]["hard"])
@@ -992,7 +1032,7 @@ def _install(font, name: str, glyph, advance: int, new: bool) -> None:
     if not new and "vmtx" in font and name in font["vmtx"].metrics:
         vert_adv, tsb = font["vmtx"][name]
         new_ymax = int(getattr(glyph, "yMax", 0) or 0)
-        font["vmtx"][name] = (vert_adv, int(tsb + (new_ymax - old_ymax)))
+        font["vmtx"][name] = (vert_adv, int(tsb - (new_ymax - old_ymax)))
 
 
 def _kind(code: int) -> str | None:
@@ -1163,6 +1203,7 @@ def _copyright_for(recipe: dict) -> str:
                 "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic).",
                 "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/canadian-aboriginal).",
                 "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/thai).",
+                "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/symbols).",
             ]
         )
     return _copyright()
@@ -1176,6 +1217,15 @@ def _manufacturer(recipe: dict) -> str:
 
 def license_header(recipe: dict) -> str:
     return "\n".join([_copyright_for(recipe), "", _license_notice(recipe), ""])
+
+
+def license_body(recipe: dict) -> str:
+    """採用した主素材のライセンス原文。"""
+    if recipe["policy"].get("kana_fit") in {"palt", "source"}:
+        path = SOURCES / "licenses/source-han-sans-LICENSE.txt"
+    else:
+        path = SOURCES / "licenses/noto-cjk-LICENSE"
+    return path.read_text(encoding="utf-8")
 
 
 def _copyright_lines() -> list[str]:

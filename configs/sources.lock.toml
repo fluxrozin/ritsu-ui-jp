@@ -149,7 +149,7 @@ path = "licenses/notosans-OFL.txt"
 url = "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/notosans/OFL.txt"
 sha256 = "cee9892f9f0cc8fe882c9e9537ee6a89621d86ee7ceaf70b02e2b2b1c25c061a"
 
-# 見本用。プリセットのビルドには未接続。タグ 2.005R とヒカリ角ゴ v0.93。
+# 製品候補の漢字とヒカリ角ゴ。タグ 2.005R と v0.93。
 [[file]]
 path = "upstream/source-han/jp/SourceHanSansJP-ExtraLight.otf"
 url = "https://github.com/adobe-fonts/source-han-sans/raw/2.005R/SubsetOTF/JP/SourceHanSansJP-ExtraLight.otf"
@@ -222,12 +222,12 @@ sha256 = "8fa22ee85d97f6d35131c819476a2b0d10efc2b35b4c11f6f081a79b527ec827"
 
 [[file]]
 path = "upstream/noto/sans/NotoSansSymbols[wght].ttf"
-url = "https://github.com/google/fonts/raw/main/ofl/notosanssymbols/NotoSansSymbols%5Bwght%5D.ttf"
+url = "https://github.com/google/fonts/raw/caa8c83707a5797d62fd02f14301391986f21d75/ofl/notosanssymbols/NotoSansSymbols%5Bwght%5D.ttf"
 sha256 = "f7e7e04b4a24b6c78893d50cbfd2b2f6cae49617ab047bfef668d252adb128f7"
 
 [[file]]
 path = "upstream/noto/sans/NotoSansSymbols2-Regular.ttf"
-url = "https://github.com/google/fonts/raw/main/ofl/notosanssymbols2/NotoSansSymbols2-Regular.ttf"
+url = "https://github.com/google/fonts/raw/7b6724ac7ececc713e9ba93af309f7520c9a80a3/ofl/notosanssymbols2/NotoSansSymbols2-Regular.ttf"
 sha256 = "7d5fb73b7ca67a6798101741f5d280a3d016a56a197afcd4199dbb57b4b82a21"
 
 [[file]]
@@ -239,3 +239,13 @@ sha256 = "3b6d38f707d204a2e8341b06ff0402dd9bb7daa095a6d5ab9da132c1966597b5"
 path = "licenses/source-han-sans-LICENSE.txt"
 url = "https://raw.githubusercontent.com/adobe-fonts/source-han-sans/2.005R/LICENSE.txt"
 sha256 = "fcac737e761ec63dbfbdce11030a1780161920d80315edba9c8beff1c2bac5a2"
+
+[[file]]
+path = "licenses/notosanssymbols-OFL.txt"
+url = "https://github.com/google/fonts/raw/caa8c83707a5797d62fd02f14301391986f21d75/ofl/notosanssymbols/OFL.txt"
+sha256 = "b118dd41337806a5d4797052c77caf3bd096aed783e5eb21b4d11154351e1ac0"
+
+[[file]]
+path = "licenses/notosanssymbols2-OFL.txt"
+url = "https://github.com/google/fonts/raw/7b6724ac7ececc713e9ba93af309f7520c9a80a3/ofl/notosanssymbols2/OFL.txt"
+sha256 = "b118dd41337806a5d4797052c77caf3bd096aed783e5eb21b4d11154351e1ac0"

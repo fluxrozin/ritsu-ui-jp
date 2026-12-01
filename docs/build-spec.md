@@ -42,8 +42,9 @@
 | 組版 | `か` と結合用濁点は 1 グリフ。`mkmk` のオンとオフで位置が変わる |
 | WOFF2 | cmap、グリフ数、hmtx が TTF と一致 |
 | ウェイト間 | cmap が一致 |
+| ウェイト | レシピの公開面が過不足なくある |
 
-実行しないものは不合格にしない。`windows`、`android-ios`、`visual-approval` は NOT_RUN として残す。OTS と FontBakery は未実施であり、公開条件からは外していない。
+`validate` は FAIL があると終了コード 1 で戻る。実行しないものは不合格にしない。`windows`、`android-ios`、`visual-approval` は NOT_RUN として残す。OTS と FontBakery は未実施であり、公開条件からは外していない。
 
 `repro` は別ディレクトリで 2 回ビルドし、TTF の SHA-256 を比べる。一致しないときは失敗。`package` は同じ出力先に OFL と `SHA256SUMS` を書く。
 
