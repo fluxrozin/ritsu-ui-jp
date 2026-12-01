@@ -329,7 +329,7 @@ def test_weight_check_requires_every_public_face(tmp_path):
     from ritsu_ui_jp.validate import _weight_check
 
     recipe = load_preset("6")
-    regular = tmp_path / "RitsuUIJP-Regular.ttf"
+    regular = tmp_path / "RitsuSansUIJP-Regular.ttf"
     regular.write_bytes(b"")
     check = _weight_check([regular], recipe)
     assert check["status"] == "FAIL"

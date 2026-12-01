@@ -1,4 +1,4 @@
-# 律ゴシック UI / Ritsu UI JP
+# 律ゴシック UI / Ritsu Sans UI JP
 
 日本語UI向けのオープンライセンス合成フォント。源ノ角ゴシック JP の漢字と英数字、ヒカリ角ゴ J Condensed の仮名、焼いた送り、比例の半角数字を、一つの静的ファミリーにまとめる。
 
@@ -23,7 +23,7 @@ uv run ritsu-ui-jp specimen
 uv run ritsu-ui-jp package
 ```
 
-`fetch` は `configs/sources.lock.toml` のハッシュを確認し、無いファイルだけ取得する。`configs/recipe.toml` の `active` が使うプリセットを決める。`build` は `dist/presets/<id>/` に TTF と WOFF2 を書く。`validate` の結果は `build/validation.json`。見本は `specimens/index.html` と PNG。`package` は同じ出力先に `OFL.txt` と `SHA256SUMS` を書く。
+`fetch` は `configs/sources.lock.toml` のハッシュを確認し、無いファイルだけ取得する。`configs/recipe.toml` の `active` が使うプリセットを決める。`build` は `dist/presets/<id>/` に TTF を、`web/` に unicode-range で割った WOFF2 と CSS を書く。`validate` の結果は `build/validation.json`。見本は `specimens/index.html` と PNG。`package` は同じ出力先に `OFL.txt` と `SHA256SUMS` を書く。
 
 素材が揃っているとき、`specimen` は `specimens/source-mix.png` と `specimens/source-mix-16.png` も書く。これは未合成の見本で、プリセットではない。漢字と英数字は源ノ角ゴシック JP 2.005、拡張漢字は源ノ角ゴシック 2.005、仮名と和文約物はヒカリ角ゴ J Condensed v0.93（width 0.9、送り 0.90em）。採用は未承認。
 

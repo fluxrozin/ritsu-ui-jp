@@ -13,6 +13,7 @@ from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import OverlapMode, instantiateVariableFont
 
 from ritsu_ui_jp.config import BUILD, ROOT, SOURCES, dist_dir, load_lock, load_recipe, weight_specs
+from ritsu_ui_jp.web import finalize_web, public_slices, publish_style_web
 from ritsu_ui_jp.convert import draw_glyph, measure_width, otf_to_ttf, shift_glyph
 from ritsu_ui_jp.layout import (
     _strings,
@@ -224,8 +225,12 @@ def build_all(weights: list[int] | None = None, out_dir: Path | None = None, rec
         flush=True,
     )
     faces = []
+    web_faces = []
     for spec in selected:
-        faces.append(build_face(recipe, plan, spec, out))
+        face = build_face(recipe, plan, spec, out)
+        web_faces.append(face.pop("web_face"))
+        faces.append(face)
+    web = finalize_web(out, str(recipe["names"]["family_en"]), web_faces)
     report = {
         "recipe_status": recipe["status"],
         "hiragana_advance_em": recipe["metrics"].get("hiragana_advance_em"),
@@ -238,6 +243,8 @@ def build_all(weights: list[int] | None = None, out_dir: Path | None = None, rec
         "weights_absent": [200, 800],
         "missing_required_kanji": plan["missing"],
         "faces": faces,
+        "web_css_sha256": web["css_sha256"],
+        "web_index_sha256": web["index_sha256"],
         "unapproved": unapproved_notes(recipe),
     }
     _write_json(BUILD / "build.json", report)
@@ -311,26 +318,22 @@ def build_face(recipe: dict, plan: dict, spec: dict, out_dir: Path) -> dict:
     _stamp(base)
     tmp = BUILD / "tmp"
     tmp.mkdir(parents=True, exist_ok=True)
-    ttf_tmp = tmp / f"RitsuUIJP-{style}.ttf"
-    woff_tmp = tmp / f"RitsuUIJP-{style}.woff2"
+    ttf_tmp = tmp / f"RitsuSansUIJP-{style}.ttf"
     base.recalcTimestamp = False
     base.save(ttf_tmp, reorderTables=True)
-    _save_woff2(ttf_tmp, woff_tmp)
     # 再読込できるものだけ公開先へ移す。
     TTFont(ttf_tmp)
-    TTFont(woff_tmp)
     ttf_path = out_dir / ttf_tmp.name
-    woff_path = out_dir / woff_tmp.name
     ttf_path.write_bytes(ttf_tmp.read_bytes())
-    woff_path.write_bytes(woff_tmp.read_bytes())
+    web_face = publish_style_web(ttf_path, out_dir)
     cmap = _cmap(TTFont(ttf_path))
     return {
         "weight": weight,
         "style": style,
         "ttf": str(ttf_path),
-        "woff2": str(woff_path),
         "sha256": _sha256(ttf_path),
-        "woff2_sha256": _sha256(woff_path),
+        "web_slices": public_slices(web_face),
+        "web_face": web_face,
         "glyphs": TTFont(ttf_path)["maxp"].numGlyphs,
         "cmap": len(cmap),
         "bytes": ttf_path.stat().st_size,
@@ -1254,13 +1257,6 @@ def _stamp(font) -> None:
         font["post"].isFixedPitch = 0
     if "DSIG" in font:
         del font["DSIG"]
-
-
-def _save_woff2(ttf_path: Path, woff_path: Path) -> None:
-    font = TTFont(ttf_path)
-    font.flavor = "woff2"
-    font.recalcTimestamp = False
-    font.save(woff_path)
 
 
 def _copyright() -> str:

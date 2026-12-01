@@ -21,7 +21,7 @@ TODO: レビュー
 シツソン ツシソ
 0O 1Il 8B 5S 2Z
 がぎぐげご パピプペポ
-（株）律ゴシック UI — Ritsu UI JP
+（株）律ゴシック UI — Ritsu Sans UI JP
 The quick brown fox jumps over the lazy dog.
 こんにちは、世界。Hello, 世界。
 (´･ω･`)

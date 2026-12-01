@@ -7,7 +7,7 @@
 - WSL2 Ubuntu 上の Linux、Python 3.14、uv。依存は fontTools、uharfbuzz、freetype-py、Brotli、Pillow、skia-pathops、pytest。OTS と FontBakery は未導入で、`validate` は実行しない。Windows は描画の確認環境であり、この環境からは実行しない。
 - `configs/sources.lock.toml`：配布 URL、版、SHA-256。ハッシュが違うファイルは使わない。取得物は暗黙に更新しない。
 - `configs/recipe.toml` の `active` が製品候補。中身は `configs/presets/<id>.toml`。未知の処理の種類はビルドを止める。
-- `data/corpus.txt` は見本文であり、文字集合の定義ではない。文字集合はロックした UCD と素材の cmap から毎回計算する。プロパティ名、追加符号、スタイル名、name テーブルの固定文、必須機能はプリセットにある。`src/` が生成、`tests/` が契約テスト。`build/` と `dist/` は生成物で、Git の対象にしない。
+- `data/corpus.txt` は見本文であり、文字集合の定義ではない。文字集合はロックした UCD と素材の cmap から毎回計算する。`data/web-slices.txt` は Web 分割の符号位置で、ライセンスは `data/web-slices.LICENSE`。プロパティ名、追加符号、スタイル名、name テーブルの固定文、必須機能はプリセットにある。`src/` が生成、`tests/` が契約テスト。`build/` と `dist/` は生成物で、Git の対象にしない。
 
 コマンドは `uv run ritsu-ui-jp` の `fetch`、`inspect`、`plan`、`build`、`validate`、`specimen`、`package`、`repro`。
 
@@ -21,7 +21,7 @@
 4. JAN 以外の `locl` と行き先グリフを、同じウェイトの源ノ角ゴシック日本語版から写す。この追加は手順 3 の停止のあとで、最終グリフ数は `validate` が 65,535 以下かを見る。
 5. cmap に無い記号を、レシピの記号素材の順に、63,000 グリフまで足す。
 6. M PLUS U から `mkmk` を写す。カーニングは仮名が絡む組だけヒカリ角ゴにし、ほかは源ノ角ゴシックを残す。`palt` `halt` `vpal` `vhal` `hwid` `fwid` `pwid` を外す。
-7. 名前、ウェイト、行箱を設定し、一時ファイルへ書く。TTF と WOFF2 を読み戻せたときだけ `dist/presets/<id>/` を置き換える。
+7. 名前、ウェイト、行箱を設定し、一時ファイルへ書く。TTF を読み戻せたら公開先へ移し、同じ TTF から Web 用 WOFF2 を unicode-range で割る。CSS を書けたら、その面の一枚 WOFF2 は残さない。
 
 素材に無い仮名199字、未対応の処理、必須漢字が上限に収まらない場合は失敗とする。200 と 800 は作らない。GID が素材間で同じとは仮定しない。
 
@@ -37,7 +37,7 @@
 | グリフ数             | 65,535 以下                                                                                                                           |
 | UVS                  | 源ノ角ゴシック JP の UVS と一致                                                                                                       |
 | 機能                 | `kern` `ccmp` `mark` `locl` `mkmk` があり、外すと決めた機能が残っていない                                                             |
-| 名前                 | 英語の組版ファミリー名に Ritsu UI JP があり、name ID 1 に Noto が無い                                                                 |
+| 名前                 | 英語の組版ファミリー名に Ritsu Sans UI JP があり、name ID 1 に Noto が無い                                                                 |
 | 送り                 | 漢字は 1 em。仮名と palt 対象は、その素材を HarfBuzz で `palt` を組んだ advance と placement。全角空白と全角数字はレシピの値。半角数字は源ノ角ゴシック JP のまま |
 | ウェイト番号         | `usWeightClass` がレシピの番号と一致                                                                                                  |
 | テーブル順           | GSUB と GPOS の script、言語、feature がタグ順。地域別言語に `ccmp` と `vert` が残る                                                  |
@@ -45,14 +45,14 @@
 | カーニング           | 仮名が絡まない組は源ノ角ゴシックのグリフ名と値。仮名が絡む組はヒカリ角ゴ。`/A`、`Б…`、`すヘ` は組版の調整値でも比べる               |
 | 縦書き               | 共有グリフの縦送りが源ノ角ゴシック JP と一致。仮名の縦原点も一致。`ja`、`zh-Hans`、`zh-Hant`、`zh-HK`、`ko` の縦組版が素材と一致     |
 | 組版                 | `か` と結合用濁点は 1 グリフ。`mkmk` のオンとオフで位置が変わる                                                                       |
-| WOFF2                | cmap、グリフ数、hmtx が TTF と一致                                                                                                    |
+| Web                  | 切片の cmap は重ならず、和と各符号の送りが TTF と一致する。CSS の unicode-range と `font-weight` が切片と一致する                      |
 | ウェイト間           | cmap が一致                                                                                                                           |
 | ウェイト             | レシピの公開面が過不足なくある                                                                                                        |
-| 生成物               | ディスク上の TTF・WOFF2 のスタイルと SHA-256 が、直前の `build.json` と一致                                                          |
+| 生成物               | ディスク上の TTF、Web 切片、CSS、`index.json` の SHA-256 が、直前の `build.json` と一致                                               |
 
 `validate` は FAIL があると終了コード 1 で戻る。実行しないものは不合格にしない。`windows`、`android-ios`、`visual-approval` は NOT_RUN として残す。OTS と FontBakery は未実施であり、公開条件からは外していない。
 
-`repro` は別ディレクトリで 2 回ビルドし、TTF と WOFF2 の SHA-256 を比べる。一致しないときは失敗。`package` は同じ出力先に OFL と `SHA256SUMS` を書く。
+`repro` は別ディレクトリで 2 回ビルドし、TTF と Web 切片と CSS の SHA-256 を比べる。一致しないときは失敗。`package` は同じ出力先に OFL と `SHA256SUMS` を書く。
 
 期待する送りは、生成時の割当表ではなく、固定した素材を HarfBuzz で組んだ `palt` の advance と placement から計算する。テストの期待値を、不具合に合わせて書き換えない。ビルド開始時に、開く素材をロックのハッシュ、またはヒカリ角ゴの ZIP の中身と照合する。
 

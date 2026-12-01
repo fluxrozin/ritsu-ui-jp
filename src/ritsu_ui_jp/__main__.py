@@ -67,12 +67,15 @@ def main(argv: list[str] | None = None) -> None:
         first = build_all(weights, BUILD / "repro-a")
         second = build_all(weights, BUILD / "repro-b")
         same = [
-            a["sha256"] == b["sha256"] and a["woff2_sha256"] == b["woff2_sha256"]
+            a["sha256"] == b["sha256"]
+            and [item["sha256"] for item in a["web_slices"]] == [item["sha256"] for item in b["web_slices"]]
             for a, b in zip(first["faces"], second["faces"], strict=True)
         ]
+        same.append(first["web_css_sha256"] == second["web_css_sha256"])
+        same.append(first["web_index_sha256"] == second["web_index_sha256"])
         print(json.dumps({"match": all(same), "hashes": [a["sha256"] for a in first["faces"]]}))
         if not all(same):
-            raise SystemExit("クリーンビルド2回の TTF と WOFF2 の SHA-256 が一致しません")
+            raise SystemExit("クリーンビルド2回の TTF と Web 切片の SHA-256 が一致しません")
 
 
 def _package() -> None:
@@ -81,10 +84,11 @@ def _package() -> None:
     recipe = load_recipe()
     (dist / "OFL.txt").write_text(license_header(recipe) + license_body(recipe), encoding="utf-8")
     lines = []
-    for path in sorted(dist.iterdir()):
-        if path.is_file() and path.name != "SHA256SUMS":
-            digest = hashlib.sha256(path.read_bytes()).hexdigest()
-            lines.append(f"{digest}  {path.name}")
+    for path in sorted(item for item in dist.rglob("*") if item.is_file()):
+        if path.name == "SHA256SUMS":
+            continue
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        lines.append(f"{digest}  {path.relative_to(dist).as_posix()}")
     (dist / "SHA256SUMS").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(dist / "OFL.txt")
 

@@ -15,6 +15,7 @@ from ritsu_ui_jp.build import _corpus_codes, _master_name, kanji_stem, range_cod
 from ritsu_ui_jp.config import BUILD, SOURCES, dist_dir, load_recipe, weight_specs
 from ritsu_ui_jp.layout import extract_kern_pairs, glyph_unicodes, keep_named_pairs, map_pairs_by_unicode
 from ritsu_ui_jp.sets import differential_han, han_set, official_kanji, required_kanji
+from ritsu_ui_jp.web import assign_slices, parse_css, parse_slice_name
 
 def validate(dist: Path | None = None, recipe: dict | None = None) -> dict:
     recipe = recipe or load_recipe()
@@ -31,7 +32,7 @@ def validate(dist: Path | None = None, recipe: dict | None = None) -> dict:
     diff = differential_han(cjk, han, required)
     checks: list[dict] = []
     faces = []
-    paths = sorted(dist.glob("RitsuUIJP-*.ttf"))
+    paths = sorted(dist.glob("RitsuSansUIJP-*.ttf"))
     checks.append(_weight_check(paths, recipe))
     if not paths:
         checks.append(_check("fonts", "FAIL", "TTF がありません"))
@@ -46,12 +47,13 @@ def validate(dist: Path | None = None, recipe: dict | None = None) -> dict:
         face_checks, summary = _face_checks(path, font, cmap, required, non_han, diff, source_uvs, recipe)
         checks.extend(face_checks)
         faces.append(summary)
-        woff = path.with_suffix(".woff2")
-        checks.append(_woff_check(path, woff, style))
+        checks.append(_woff_check(path, font, style))
+        font.close()
     if len({tuple(sorted(item)) for item in cmaps}) == 1:
         checks.append(_check("cmap-equal", "PASS", f"{len(cmaps)} faces"))
     else:
         checks.append(_check("cmap-equal", "FAIL", "ウェイト間で cmap が違います"))
+    checks.append(_web_css_check(dist, paths))
     checks.append(_artifact_check(paths))
     checks.append(_check("windows", "NOT_RUN", "この環境から Windows の DirectWrite/GDI を実行していない"))
     checks.append(_check("android-ios", "NOT_RUN", "実機がない"))
@@ -781,9 +783,23 @@ def _artifact_check(paths: list[Path]) -> dict:
         item = built[style]
         if _file_sha256(path) != item.get("sha256"):
             bad.append(style)
-        woff = path.with_suffix(".woff2")
-        if _file_sha256(woff) != item.get("woff2_sha256"):
-            bad.append(f"{style}-woff2")
+        listed = {int(slice_info["index"]): slice_info for slice_info in item.get("web_slices") or []}
+        disk = {}
+        web = path.parent / "web"
+        for slice_path in web.glob(f"RitsuSansUIJP-{style}.*.woff2"):
+            _slice_style, index = parse_slice_name(slice_path.name)
+            disk[index] = slice_path
+        if set(listed) != set(disk):
+            bad.append(f"{style}-slices")
+            continue
+        for index, slice_path in disk.items():
+            if _file_sha256(slice_path) != listed[index].get("sha256"):
+                bad.append(f"{style}.{index}")
+    dist = paths[0].parent
+    if _file_sha256(dist / "web" / "RitsuSansUIJP.css") != report.get("web_css_sha256"):
+        bad.append("css")
+    if _file_sha256(dist / "web" / "index.json") != report.get("web_index_sha256"):
+        bad.append("index")
     if bad:
         return _check("artifacts", "FAIL", " ".join(bad))
     return _check("artifacts", "PASS", f"{len(found)} faces")
@@ -928,17 +944,78 @@ def _shape(path: Path, text: str, features: dict):
     return buf.glyph_infos, buf.glyph_positions
 
 
-def _woff_check(ttf: Path, woff: Path, style: str) -> dict:
-    if not woff.exists():
-        return _check(f"{style}-woff2", "FAIL", "missing")
-    original = TTFont(ttf)
-    decoded = TTFont(woff)
-    same = (
-        original.getBestCmap() == decoded.getBestCmap()
-        and original["maxp"].numGlyphs == decoded["maxp"].numGlyphs
-        and original["hmtx"].metrics == decoded["hmtx"].metrics
-    )
-    return _check(f"{style}-woff2", "PASS" if same else "FAIL", woff.name)
+def _woff_check(ttf: Path, font, style: str) -> dict:
+    if (ttf.parent / f"RitsuSansUIJP-{style}.woff2").is_file():
+        return _check(f"{style}-woff2", "FAIL", "一枚の WOFF2 が残っています")
+    expected = {index: codes for index, codes in assign_slices(set(font.getBestCmap() or {}))}
+    web = ttf.parent / "web"
+    found: dict[int, Path] = {}
+    for path in web.glob(f"RitsuSansUIJP-{style}.*.woff2"):
+        _slice_style, index = parse_slice_name(path.name)
+        found[index] = path
+    if set(found) != set(expected):
+        return _check(f"{style}-woff2", "FAIL", f"束 {len(found)} / 割当 {len(expected)}")
+    advances = {
+        code: int(font["hmtx"].metrics[name][0]) for code, name in (font.getBestCmap() or {}).items()
+    }
+    bad = []
+    for index, path in sorted(found.items()):
+        sliced = TTFont(path, lazy=True)
+        try:
+            cmap = sliced.getBestCmap() or {}
+            if set(cmap) != set(expected[index]):
+                bad.append(str(index))
+                continue
+            for code, name in cmap.items():
+                if int(sliced["hmtx"].metrics[name][0]) != advances[code]:
+                    bad.append(f"{index}:U+{code:04X}")
+                    break
+        finally:
+            sliced.close()
+    if bad:
+        return _check(f"{style}-woff2", "FAIL", " ".join(bad[:8]))
+    return _check(f"{style}-woff2", "PASS", f"{len(found)} 枚")
+
+
+def _web_css_check(dist: Path, paths: list[Path]) -> dict:
+    css_path = dist / "web" / "RitsuSansUIJP.css"
+    if not css_path.is_file():
+        return _check("web-css", "FAIL", "CSS がありません")
+    text = css_path.read_text(encoding="utf-8")
+    if "font-display: swap;" not in text:
+        return _check("web-css", "FAIL", "font-display が swap ではありません")
+    rules = parse_css(text)
+    by_file: dict[tuple[str, int], set[int]] = {}
+    for rule in rules:
+        style, index = parse_slice_name(Path(rule["file"]).name)
+        by_file[(style, index)] = set(rule["unicodes"])
+        if not (dist / "web" / Path(rule["file"]).name).is_file():
+            return _check("web-css", "FAIL", f"無い {rule['file']}")
+    bad = []
+    for path in paths:
+        style = path.stem.split("-", 1)[1]
+        font = TTFont(path, lazy=True)
+        try:
+            weight = int(font["OS/2"].usWeightClass)
+            codes = set(font.getBestCmap() or {})
+        finally:
+            font.close()
+        assigned = assign_slices(codes)
+        seen: set[int] = set()
+        for index, unicodes in assigned:
+            got = by_file.get((style, index))
+            if got != set(unicodes):
+                bad.append(f"{style}.{index}")
+                continue
+            seen.update(unicodes)
+            rule_weights = {rule["weight"] for rule in rules if Path(rule["file"]).name == f"RitsuSansUIJP-{style}.{index}.woff2"}
+            if rule_weights != {weight}:
+                bad.append(f"{style}.{index}-weight")
+        if seen != codes:
+            bad.append(style)
+    if bad:
+        return _check("web-css", "FAIL", " ".join(bad[:8]))
+    return _check("web-css", "PASS", f"{len(rules)} 枚")
 
 
 def _feature_tags(font) -> list[tuple[str, str]]:

@@ -1,6 +1,6 @@
 """見本と監査の HTML、および比較用の画像。
 
-HTML はビルド済み WOFF2 をブラウザに組ませ、同じ実行で TTF を fontTools と HarfBuzz で測る。
+HTML はビルド済みの Web 用 WOFF2 をブラウザに組ませ、同じ実行で TTF を fontTools と HarfBuzz で測る。
 画像は字ごとの FreeType で、カーニングや言語差は入らない。
 """
 
@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import html
+import json
 import logging
 import os
 import sys
@@ -26,6 +27,7 @@ from ritsu_ui_jp.build import kanji_stem, range_codes
 from ritsu_ui_jp.config import ROOT, SPECIMENS, SOURCES, dist_dir, load_preset, load_recipe, weight_specs
 from ritsu_ui_jp.layout import extract_kern_pairs, palt_adjustments
 from ritsu_ui_jp.sets import source_mix_role
+from ritsu_ui_jp.web import render_css
 
 LINES = [
     "ファイル  編集  表示  設定",
@@ -33,7 +35,7 @@ LINES = [
     "シツソン ツシソ  0O 1Il 8B",
     "がぎぐげご パピプペポ",
     "The quick brown fox jumps.",
-    "こんにちは、Ritsu UI JP。",
+    "こんにちは、Ritsu Sans UI JP。",
     "(´･ω･`)  ( ᐛ )  (ง •̀_•́)ง",
 ]
 
@@ -42,8 +44,8 @@ def write_specimens(preset: str | None = None) -> Path:
     recipe = load_preset(preset) if preset else load_recipe()
     fonts = dist_dir(str(recipe["id"]))
     SPECIMENS.mkdir(parents=True, exist_ok=True)
-    regular = fonts / "RitsuUIJP-Regular.ttf"
-    bold = fonts / "RitsuUIJP-Bold.ttf"
+    regular = fonts / "RitsuSansUIJP-Regular.ttf"
+    bold = fonts / "RitsuSansUIJP-Bold.ttf"
     if regular.exists():
         _render(regular, SPECIMENS / "ui-regular.png", 28)
         _render(regular, SPECIMENS / "ui-regular-16.png", 16)
@@ -91,7 +93,7 @@ def _compare_ud(image_path: Path, recipe: dict | None = None, fonts: Path | None
         ("BIZ UDP", SOURCES / "upstream/biz/BIZUDPGothic-Regular.ttf"),
         ("SHS JP", SOURCES / "upstream/source-han/jp/SourceHanSansJP-Regular.otf"),
         ("Glow Cnd", _GLOW_DIR / "GlowSansJ-Condensed-Regular.otf"),
-        (f"Ritsu {recipe['id']}", fonts / "RitsuUIJP-Regular.ttf"),
+        (f"Ritsu {recipe['id']}", fonts / "RitsuSansUIJP-Regular.ttf"),
     ]
     text = "シツソン 0O 1lI あアA"
     size = 42
@@ -131,7 +133,7 @@ def _kana_widths(image_path: Path, recipe: dict | None = None, fonts: Path | Non
     """仮名幅の見本。幅を縮めた素材のプリセットでは、ビルド済みの送りを 1em 目盛りで描く。"""
     recipe = recipe or load_recipe()
     fonts = fonts or dist_dir(str(recipe["id"]))
-    built = fonts / "RitsuUIJP-Regular.ttf"
+    built = fonts / "RitsuSansUIJP-Regular.ttf"
     if recipe["policy"].get("kana_fit") in {"source", "palt"} and built.exists():
         _built_widths(image_path, built)
         return
@@ -208,7 +210,7 @@ _SOURCE_MIX_LINES = [
     "2026/11/30  19:30    ¥1,234,567",
     "シツソン ツシソ  0O 1Il 8B",
     "がぎぐげご パピプペポ",
-    "こんにちは、Ritsu UI JP。",
+    "こんにちは、Ritsu Sans UI JP。",
     "「保存」します。（中点・長音ー）",
     "The quick brown fox jumps.",
     "拡張漢字 岁 龘 龻 𠀡",
@@ -1021,20 +1023,30 @@ def _check_vorg(checks: list[dict], font) -> None:
 
 
 def _check_woff(checks: list[dict], font, path: Path) -> None:
-    woff_path = path.with_suffix(".woff2")
-    if not woff_path.is_file():
-        _add(checks, "fail", "WOFF2", "無い")
+    index_path = path.parent / "web" / "index.json"
+    style = path.stem.split("-", 1)[1]
+    if not index_path.is_file():
+        _add(checks, "fail", "WOFF2", "分割が無い")
         return
-    woff = TTFont(woff_path)
-    try:
-        same = (
-            (font.getBestCmap() or {}) == (woff.getBestCmap() or {})
-            and int(font["maxp"].numGlyphs) == int(woff["maxp"].numGlyphs)
-            and font["hmtx"].metrics == woff["hmtx"].metrics
-        )
-    finally:
-        woff.close()
-    _add(checks, "pass" if same else "fail", "WOFF2", "cmap とグリフ数と hmtx が TTF と一致" if same else "TTF と違う")
+    entry = json.loads(index_path.read_text(encoding="utf-8")).get(style)
+    if not entry:
+        _add(checks, "fail", "WOFF2", "この面の分割が無い")
+        return
+    codes: list[int] = []
+    missing = []
+    for item in entry["slices"]:
+        if not (path.parent / "web" / item["file"]).is_file():
+            missing.append(item["file"])
+        codes.extend(int(code) for code in item["unicodes"])
+    cmap = set(font.getBestCmap() or {})
+    same = not missing and set(codes) == cmap and len(codes) == len(cmap)
+    if same:
+        detail = f"{len(entry['slices'])} 枚。cmap の和が TTF と一致"
+    elif missing:
+        detail = "無い " + " ".join(missing[:4])
+    else:
+        detail = "TTF と違う"
+    _add(checks, "pass" if same else "fail", "WOFF2", detail)
 
 
 def _flag(checks: list[dict], name: str) -> str:
@@ -1076,7 +1088,7 @@ def _audit(recipe: dict) -> dict:
     directory = dist_dir(str(recipe["id"]))
     paths = {}
     if directory.is_dir():
-        for path in directory.glob("RitsuUIJP-*.ttf"):
+        for path in directory.glob("RitsuSansUIJP-*.ttf"):
             paths[path.stem.split("-", 1)[1]] = path
     family: list[dict] = []
     missing = [str(spec["style"]) for spec in specs if str(spec["style"]) not in paths]
@@ -1432,7 +1444,7 @@ def _intro(recipe: dict, faces: list[dict], audit: dict) -> str:
             f"読み込む面: {_e(loaded)}。"
         )
     method = (
-        "ブラウザはこのページの WOFF2 を組む。fsSelection、送り、locl、カーニング、結合、縦原点は、"
+        "ブラウザはこのページの分割した WOFF2 を組む。fsSelection、送り、locl、カーニング、結合、縦原点は、"
         "specimen 実行時の TTF を fontTools と HarfBuzz で測っている。"
         "file:// でフォントが読めないときは、リポジトリ直下で静的サーバを起動して開く。"
     )
@@ -1479,13 +1491,17 @@ def _url(path: Path) -> str:
 
 
 def _face_css(presets: list[dict]) -> str:
-    rules = []
+    chunks = []
     for preset in presets:
         family = _family(preset["id"])
+        sliced = []
         for face in preset["faces"]:
+            if face.get("slices"):
+                sliced.append({"weight": int(face["class"]), "slices": face["slices"]})
+                continue
             if face.get("woff") is None:
                 continue
-            rules.append(
+            chunks.append(
                 "@font-face {\n"
                 f'  font-family: "{family}";\n'
                 f'  src: url("{_url(face["woff"])}") format("woff2");\n'
@@ -1494,7 +1510,9 @@ def _face_css(presets: list[dict]) -> str:
                 "  font-display: block;\n"
                 "}\n"
             )
-    return "\n".join(rules)
+        if sliced:
+            chunks.append(render_css(family, sliced, display="block"))
+    return "\n".join(chunks)
 
 
 def _presets() -> list[dict]:
@@ -1510,26 +1528,64 @@ def _presets() -> list[dict]:
 
 
 def _built_faces(directory: Path) -> list[dict]:
+    index = _web_index(directory)
     faces = []
     for spec in weight_specs(load_recipe()):
-        woff = directory / f"RitsuUIJP-{spec['style']}.woff2"
-        ttf = directory / f"RitsuUIJP-{spec['style']}.ttf"
-        if woff.is_file():
-            faces.append({**spec, "woff": woff, "ttf": ttf if ttf.is_file() else None})
+        face = _face_paths(directory, spec, index)
+        if face.get("woff") is not None:
+            faces.append(face)
     return faces
 
 
 def _faces_in(directory: Path, recipe: dict) -> list[dict]:
     present = {int(item) for item in recipe["weights"]["present"]}
+    index = _web_index(directory)
     faces = []
     for spec in weight_specs(recipe):
         if int(spec["class"]) not in present:
             continue
-        woff = directory / f"RitsuUIJP-{spec['style']}.woff2"
-        ttf = directory / f"RitsuUIJP-{spec['style']}.ttf"
-        if woff.is_file() or ttf.is_file():
-            faces.append({**spec, "woff": woff if woff.is_file() else None, "ttf": ttf if ttf.is_file() else None})
+        face = _face_paths(directory, spec, index)
+        if face.get("woff") is not None or face.get("ttf") is not None:
+            faces.append(face)
     return faces
+
+
+def _web_index(directory: Path) -> dict:
+    path = directory / "web" / "index.json"
+    if not path.is_file():
+        return {}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _face_paths(directory: Path, spec: dict, index: dict) -> dict:
+    style = str(spec["style"])
+    ttf = directory / f"RitsuSansUIJP-{style}.ttf"
+    entry = index.get(style) or {}
+    slices = []
+    for item in entry.get("slices") or []:
+        file_path = directory / "web" / item["file"]
+        if not file_path.is_file():
+            continue
+        slices.append(
+            {
+                "index": int(item["index"]),
+                "name": item["file"],
+                "url": _url(file_path),
+                "unicodes": [int(code) for code in item["unicodes"]],
+            }
+        )
+    single = directory / f"RitsuSansUIJP-{style}.woff2"
+    woff = directory / "web" / slices[0]["name"] if slices else None
+    if woff is None and single.is_file():
+        woff = single
+    if woff is not None and not woff.is_file():
+        woff = None
+    return {
+        **spec,
+        "slices": slices,
+        "woff": woff,
+        "ttf": ttf if ttf.is_file() else None,
+    }
 
 
 def _weight_options(faces: list[dict], preferred: int) -> str:
@@ -1816,7 +1872,7 @@ $leading
 <div class="card">
 <p class="sample base">H x あ ア 永 8 g y　漢字かな交じり English</p>
 <p class="sample">File ファイル.txt　Settings 設定
-こんにちは、Ritsu UI JP。The quick brown fox jumps over the lazy dog.</p>
+こんにちは、Ritsu Sans UI JP。The quick brown fox jumps over the lazy dog.</p>
 <p class="label">lang=en</p>
 <p class="sample" lang="en">Adobe 2026　漢字 File</p>
 </div>

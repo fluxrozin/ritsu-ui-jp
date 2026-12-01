@@ -5,17 +5,17 @@ id = "2"
 status = "trial"
 
 [names]
-family_en = "Ritsu UI JP"
+family_en = "Ritsu Sans UI JP"
 family_ja = "律ゴシック UI"
-ps_prefix = "RitsuUIJP"
+ps_prefix = "RitsuSansUIJP"
 version = "0.1.0"
 revision = 0.100
 vendor_id = "RITU"
 fs_type = 0
 use_typo_metrics = false
 legacy_style = "Regular"
-reserved_name = "Ritsu UI JP claims no reserved font name."
-manufacturer_name = "Ritsu UI JP Project"
+reserved_name = "Ritsu Sans UI JP claims no reserved font name."
+manufacturer_name = "Ritsu Sans UI JP Project"
 license = "This Font Software is licensed under the SIL Open Font License, Version 1.1."
 license_url = "https://openfontlicense.org"
 vendor_url = "https://github.com/fluxrozin/ritsu-ui-jp"
