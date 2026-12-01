@@ -1,13 +1,13 @@
 # 律ゴシック UI — 生成・検証仕様
 
-状態：製品候補はプリセット 6。製品の条件は `font-spec.md` に従う。生成ツールはこのフォント専用。
+状態：製品候補の設定は `configs/recipe.toml`。製品の条件は `font-spec.md` に従う。生成ツールはこのフォント専用。
 
 ## 1. 構成
 
 - WSL2 Ubuntu 上の Linux、Python 3.14、uv。依存は fontTools、uharfbuzz、freetype-py、Brotli、Pillow、skia-pathops、pytest。OTS と FontBakery は未導入で、`validate` は実行しない。Windows は描画の確認環境であり、この環境からは実行しない。
 - `configs/sources.lock.toml`：配布 URL、版、SHA-256。ハッシュが違うファイルは使わない。取得物は暗黙に更新しない。
-- `configs/recipe.toml` の `active` が製品候補。中身は `configs/presets/<id>.toml`。未知の処理の種類はビルドを止める。
-- `data/corpus.txt` は見本文であり、文字集合の定義ではない。文字集合はロックした UCD と素材の cmap から毎回計算する。`data/web-slices.txt` は Web 分割の符号位置で、ライセンスは `data/web-slices.LICENSE`。プロパティ名、追加符号、スタイル名、name テーブルの固定文、必須機能はプリセットにある。`src/` が生成、`tests/` が契約テスト。`build/` と `dist/` は生成物で、Git の対象にしない。
+- `configs/recipe.toml` が生成設定。未知の処理の種類はビルドを止める。
+- `data/corpus.txt` は見本文であり、文字集合の定義ではない。文字集合はロックした UCD と素材の cmap から毎回計算する。`data/web-slices.txt` は Web 分割の符号位置で、ライセンスは `data/web-slices.LICENSE`。プロパティ名、追加符号、スタイル名、name テーブルの固定文、必須機能は `configs/recipe.toml` にある。`src/` が生成、`tests/` が契約テスト。`build/` と `dist/` は生成物で、Git の対象にしない。
 
 コマンドは `uv run ritsu-ui-jp` の `fetch`、`inspect`、`plan`、`build`、`validate`、`specimen`、`package`、`repro`。
 
@@ -56,9 +56,9 @@
 
 期待する送りは、生成時の割当表ではなく、固定した素材を HarfBuzz で組んだ `palt` の advance と placement から計算する。テストの期待値を、不具合に合わせて書き換えない。ビルド開始時に、開く素材をロックのハッシュ、またはヒカリ角ゴの ZIP の中身と照合する。
 
-## 4. 試行
+## 4. 設定
 
-次の試行は製品候補のプリセットをコピーする。`active` を変えるのは、製品候補を替えるときだけ。処理の種類を未知の値にするとビルドは止まる。
+送り、素材パス、処理の種類は `configs/recipe.toml` にある。処理の種類を未知の値にするとビルドは止まる。
 
 公開前に残るのは、Windows を含む実機、OTS、FontBakery、`repro` の記録。明示のない公開と Git 操作はしない。
 

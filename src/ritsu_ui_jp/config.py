@@ -16,27 +16,13 @@ RECIPE_PATH = CONFIG / "recipe.toml"
 LOCK_PATH = CONFIG / "sources.lock.toml"
 
 
-def active_preset_id() -> str:
-    with RECIPE_PATH.open("rb") as handle:
-        return str(tomllib.load(handle)["active"])
-
-
-def load_preset(preset_id: str) -> dict:
-    path = CONFIG / "presets" / f"{preset_id}.toml"
-    if not path.is_file():
-        raise SystemExit(f"プリセットがありません: {preset_id}")
-    with path.open("rb") as handle:
-        recipe = tomllib.load(handle)
-    recipe["id"] = str(preset_id)
-    return recipe
-
-
 def load_recipe() -> dict:
-    return load_preset(active_preset_id())
+    with RECIPE_PATH.open("rb") as handle:
+        return tomllib.load(handle)
 
 
-def dist_dir(preset_id: str | None = None) -> Path:
-    return ROOT / "dist" / "presets" / (preset_id or active_preset_id())
+def dist_dir() -> Path:
+    return ROOT / "dist"
 
 
 def load_lock() -> dict:
@@ -45,7 +31,7 @@ def load_lock() -> dict:
 
 
 def weight_specs(recipe: dict) -> list[dict[str, object]]:
-    """プリセットのスタイル名と、name ID 1 をファミリー名のままにする面。"""
+    """スタイル名と、name ID 1 をファミリー名のままにする面。"""
     styles = recipe["weights"]["style"]
     ribbi = recipe["weights"]["ribbi"]
     found = []
@@ -64,5 +50,5 @@ def weight_specs(recipe: dict) -> list[dict[str, object]]:
     missing = present - {int(item["class"]) for item in found}
     if missing:
         listed = ", ".join(str(item) for item in sorted(missing))
-        raise SystemExit(f"プリセット {recipe['id']} のウェイト {listed} にスタイル名がありません")
+        raise SystemExit(f"ウェイト {listed} にスタイル名がありません")
     return found

@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 from ritsu_ui_jp.build import build_all, license_body, license_header
-from ritsu_ui_jp.config import BUILD, dist_dir, load_preset, load_recipe
+from ritsu_ui_jp.config import BUILD, dist_dir, load_recipe
 from ritsu_ui_jp.fetch import fetch
 from ritsu_ui_jp.inspect import inspect_sources
 from ritsu_ui_jp.specimen import write_specimens
@@ -24,12 +24,9 @@ def main(argv: list[str] | None = None) -> None:
     build = sub.add_parser("build")
     build.add_argument("--weights", default="all")
     build.add_argument("--out", type=Path, default=None)
-    build.add_argument("--preset", default=None)
     check = sub.add_parser("validate")
     check.add_argument("--dist", type=Path, default=None)
-    check.add_argument("--preset", default=None)
-    specimen = sub.add_parser("specimen")
-    specimen.add_argument("--preset", default=None)
+    sub.add_parser("specimen")
     sub.add_parser("package")
     repeat = sub.add_parser("repro")
     repeat.add_argument("--weights", default="all")
@@ -46,20 +43,17 @@ def main(argv: list[str] | None = None) -> None:
         print(BUILD / "plan.json")
     elif args.command == "build":
         weights = None if args.weights == "all" else [int(item) for item in args.weights.split(",")]
-        recipe = load_preset(args.preset) if args.preset else None
-        out = args.out or (dist_dir(args.preset) if args.preset else None)
-        report = build_all(weights, out, recipe)
+        report = build_all(weights, args.out)
         print(json.dumps({item["style"]: item["sha256"] for item in report["faces"]}, indent=2))
     elif args.command == "validate":
-        recipe = load_preset(args.preset) if args.preset else None
-        report = validate(args.dist, recipe)
+        report = validate(args.dist)
         print(json.dumps(report["counts"], ensure_ascii=False))
         for item in report["failed"]:
             print(f"FAIL {item['name']}: {item['detail']}")
         if report["failed"]:
             raise SystemExit(1)
     elif args.command == "specimen":
-        print(write_specimens(args.preset))
+        print(write_specimens())
     elif args.command == "package":
         _package()
     elif args.command == "repro":

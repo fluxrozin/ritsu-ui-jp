@@ -19,7 +19,7 @@ from ritsu_ui_jp.web import assign_slices, parse_css, parse_slice_name
 
 def validate(dist: Path | None = None, recipe: dict | None = None) -> dict:
     recipe = recipe or load_recipe()
-    dist = dist or dist_dir(str(recipe["id"]))
+    dist = dist or dist_dir()
     coverage = recipe["coverage"]
     han = han_set(SOURCES / coverage["proplist"], coverage)
     required = required_kanji(

@@ -24,7 +24,7 @@ from fontTools.ttLib import TTFont
 from PIL import Image, ImageDraw
 
 from ritsu_ui_jp.build import kanji_stem, range_codes
-from ritsu_ui_jp.config import ROOT, SPECIMENS, SOURCES, dist_dir, load_preset, load_recipe, weight_specs
+from ritsu_ui_jp.config import SPECIMENS, SOURCES, dist_dir, load_recipe, weight_specs
 from ritsu_ui_jp.layout import extract_kern_pairs, palt_adjustments
 from ritsu_ui_jp.sets import source_mix_role
 from ritsu_ui_jp.web import render_css
@@ -40,9 +40,9 @@ LINES = [
 ]
 
 
-def write_specimens(preset: str | None = None) -> Path:
-    recipe = load_preset(preset) if preset else load_recipe()
-    fonts = dist_dir(str(recipe["id"]))
+def write_specimens() -> Path:
+    recipe = load_recipe()
+    fonts = dist_dir()
     SPECIMENS.mkdir(parents=True, exist_ok=True)
     regular = fonts / "RitsuSansUIJP-Regular.ttf"
     bold = fonts / "RitsuSansUIJP-Bold.ttf"
@@ -83,7 +83,7 @@ def _render(font_path: Path, image_path: Path, size: int) -> None:
 
 def _compare_ud(image_path: Path, recipe: dict | None = None, fonts: Path | None = None) -> None:
     recipe = recipe or load_recipe()
-    fonts = fonts or dist_dir(str(recipe["id"]))
+    fonts = fonts or dist_dir()
     samples = [
         ("Noto Sans JP", SOURCES / "upstream/noto/jp/NotoSansJP-Regular.otf"),
         ("M PLUS U", SOURCES / "upstream/mplus/MPLUSU-VF.ttf"),
@@ -93,7 +93,7 @@ def _compare_ud(image_path: Path, recipe: dict | None = None, fonts: Path | None
         ("BIZ UDP", SOURCES / "upstream/biz/BIZUDPGothic-Regular.ttf"),
         ("SHS JP", SOURCES / "upstream/source-han/jp/SourceHanSansJP-Regular.otf"),
         ("Glow Cnd", _GLOW_DIR / "GlowSansJ-Condensed-Regular.otf"),
-        (f"Ritsu {recipe['id']}", fonts / "RitsuSansUIJP-Regular.ttf"),
+        (str(recipe["names"]["family_en"]), fonts / "RitsuSansUIJP-Regular.ttf"),
     ]
     text = "シツソン 0O 1lI あアA"
     size = 42
@@ -130,9 +130,9 @@ def _set_weight(face: freetype.Face, weight: int) -> None:
 
 
 def _kana_widths(image_path: Path, recipe: dict | None = None, fonts: Path | None = None) -> None:
-    """仮名幅の見本。幅を縮めた素材のプリセットでは、ビルド済みの送りを 1em 目盛りで描く。"""
+    """仮名幅の見本。仮名を焼いた設定では、ビルド済みの送りを 1em 目盛りで描く。"""
     recipe = recipe or load_recipe()
-    fonts = fonts or dist_dir(str(recipe["id"]))
+    fonts = fonts or dist_dir()
     built = fonts / "RitsuSansUIJP-Regular.ttf"
     if recipe["policy"].get("kana_fit") in {"source", "palt"} and built.exists():
         _built_widths(image_path, built)
@@ -1085,7 +1085,7 @@ def _audit(recipe: dict) -> dict:
     logging.getLogger("fontTools").setLevel(logging.ERROR)
     present = {int(item) for item in recipe["weights"]["present"]}
     specs = [spec for spec in weight_specs(recipe) if int(spec["class"]) in present]
-    directory = dist_dir(str(recipe["id"]))
+    directory = dist_dir()
     paths = {}
     if directory.is_dir():
         for path in directory.glob("RitsuSansUIJP-*.ttf"):
@@ -1430,7 +1430,7 @@ def _intro(recipe: dict, faces: list[dict], audit: dict) -> str:
     loaded = "、".join(f"{face['style']} {int(face['class'])}" for face in faces) or "なし"
     if recipe["policy"].get("kana_fit") == "palt":
         body = (
-            f"プリセット {_e(recipe['id'])}。状態 {_e(recipe['status'])}。"
+            f"状態 {_e(recipe['status'])}。"
             "仮名199字はヒカリ角ゴ Condensed の輪郭と palt を一度焼いた送り。"
             "和文約物は源ノ角ゴシックの輪郭と palt。漢字は 1 em。"
             "全角数字と全角空白は 0.85 em。半角英数字は源ノ角ゴシック JP のまま。"
@@ -1439,7 +1439,7 @@ def _intro(recipe: dict, faces: list[dict], audit: dict) -> str:
         )
     else:
         body = (
-            f"プリセット {_e(recipe['id'])}。状態 {_e(recipe['status'])}。"
+            f"状態 {_e(recipe['status'])}。"
             "このページの送りの合否は、palt を焼く製品候補の契約で付けている。"
             f"読み込む面: {_e(loaded)}。"
         )
@@ -1454,7 +1454,7 @@ def _intro(recipe: dict, faces: list[dict], audit: dict) -> str:
 def _width_note(recipe: dict) -> str:
     if recipe["policy"].get("kana_fit") == "palt":
         return "赤線は 1 em。仮名と約物は palt を一度焼いた送りで、漢字の線には乗らない。下の 0.85 em の線は全角数字と全角空白用。半角英数字は比例なので線に乗らない。"
-    return "赤線は 1 em。約物の幅もこの目盛りで見る。このプリセットは palt 焼きではない。"
+    return "赤線は 1 em。約物の幅もこの目盛りで見る。"
 
 
 def _read_metrics(path: Path, style: str) -> dict:
@@ -1480,61 +1480,32 @@ def _read_metrics(path: Path, style: str) -> dict:
         font.close()
 
 
-def _family(preset_id: str) -> str:
-    safe = "".join(ch for ch in preset_id if ch.isalnum() or ch in "-_")
-    return "RitsuPreset-" + (safe or "x")
-
-
 def _url(path: Path) -> str:
     relative = Path(os.path.relpath(path, SPECIMENS)).as_posix()
     return quote(relative, safe="/")
 
 
-def _face_css(presets: list[dict]) -> str:
+def _face_css(family: str, faces: list[dict]) -> str:
     chunks = []
-    for preset in presets:
-        family = _family(preset["id"])
-        sliced = []
-        for face in preset["faces"]:
-            if face.get("slices"):
-                sliced.append({"weight": int(face["class"]), "slices": face["slices"]})
-                continue
-            if face.get("woff") is None:
-                continue
-            chunks.append(
-                "@font-face {\n"
-                f'  font-family: "{family}";\n'
-                f'  src: url("{_url(face["woff"])}") format("woff2");\n'
-                f"  font-weight: {int(face['class'])};\n"
-                "  font-style: normal;\n"
-                "  font-display: block;\n"
-                "}\n"
-            )
-        if sliced:
-            chunks.append(render_css(family, sliced, display="block"))
+    sliced = []
+    for face in faces:
+        if face.get("slices"):
+            sliced.append({"weight": int(face["class"]), "slices": face["slices"]})
+            continue
+        if face.get("woff") is None:
+            continue
+        chunks.append(
+            "@font-face {\n"
+            f'  font-family: "{family}";\n'
+            f'  src: url("{_url(face["woff"])}") format("woff2");\n'
+            f"  font-weight: {int(face['class'])};\n"
+            "  font-style: normal;\n"
+            "  font-display: block;\n"
+            "}\n"
+        )
+    if sliced:
+        chunks.append(render_css(family, sliced, display="block"))
     return "\n".join(chunks)
-
-
-def _presets() -> list[dict]:
-    root = ROOT / "dist" / "presets"
-    found = []
-    if root.is_dir():
-        directories = sorted((path for path in root.iterdir() if path.is_dir()), key=lambda path: path.name)
-        for directory in directories:
-            built = _built_faces(directory)
-            if built:
-                found.append({"id": directory.name, "faces": built})
-    return found
-
-
-def _built_faces(directory: Path) -> list[dict]:
-    index = _web_index(directory)
-    faces = []
-    for spec in weight_specs(load_recipe()):
-        face = _face_paths(directory, spec, index)
-        if face.get("woff") is not None:
-            faces.append(face)
-    return faces
 
 
 def _faces_in(directory: Path, recipe: dict) -> list[dict]:
@@ -1600,40 +1571,17 @@ def _weight_options(faces: list[dict], preferred: int) -> str:
     return "".join(options)
 
 
-def _preset_html(presets: list[dict]) -> str:
-    if len(presets) < 2:
-        return "<p>dist には、この測定の対象にしたプリセットしか無い。</p>"
-    text = "くぽプー　あ、い。う！え？お〜\n０１２３４５６７８９\nファイルを保存しますか？"
-    articles = []
-    for preset in presets:
-        family = _family(preset["id"])
-        shown = [face for face in preset["faces"] if int(face["class"]) in (400, 700)] or preset["faces"][:1]
-        rows = []
-        for face in shown:
-            weight = int(face["class"])
-            rows.append(
-                f'<p class="label">{_e(face["style"])} {weight}</p>'
-                f'<div class="sample stripes" style="font-weight:{weight}">{_e(text)}</div>'
-            )
-        articles.append(
-            f'<article class="card" style="--family: \'{family}\', sans-serif">'
-            f"<h3>プリセット {_e(preset['id'])}</h3>{''.join(rows)}</article>"
-        )
-    return '<p class="note">測定の対象は、このページを生成したプリセットだけ。ほかのディレクトリは同じ文面の見本で、合否は付けていない。</p><div class="compare">' + "".join(articles) + "</div>"
-
-
 def specimen_html(recipe: dict | None = None) -> str:
     recipe = recipe or load_recipe()
-    directory = dist_dir(str(recipe["id"]))
+    directory = dist_dir()
     faces = _faces_in(directory, recipe)
-    presets = _presets()
     audit = _audit(recipe)
     regular = audit["regular"]
     metrics = None if regular is None else regular["metrics"]
     preferred = 400 if any(int(face["class"]) == 400 for face in faces) else (int(faces[0]["class"]) if faces else 400)
-    family = _family(str(recipe["id"]))
+    family = str(recipe["names"]["family_en"])
     return _PAGE.substitute(
-        face_css=_face_css(presets),
+        face_css=_face_css(family, faces),
         family=f"'{family}', sans-serif",
         weight=preferred,
         weight_options=_weight_options(faces, preferred),
@@ -1661,7 +1609,6 @@ def specimen_html(recipe: dict | None = None) -> str:
         symbols=_e(" ".join(SYMBOL_PROBE)),
         metrics=_metrics_html(metrics),
         leading=_leading_html(metrics),
-        presets=_preset_html(presets),
         log=_log_html(audit),
         gates=_checks_table([{"status": status, "name": name, "detail": detail} for status, name, detail in audit["gates"]]),
         probe=_e(NOTATION + "\n" + "保存しました。\n未保存の変更があります。閉じる前に保存しますか？"),
@@ -1738,8 +1685,6 @@ h3 { font-size: 14px; margin: 20px 0 6px; }
 }
 .vert { writing-mode: vertical-rl; height: 18em; overflow: auto; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.compare { display: flex; gap: 12px; overflow-x: auto; align-items: flex-start; }
-.compare article { min-width: 280px; flex: 1; }
 .scroll { overflow-x: auto; margin: 8px 0 16px; }
 table.audit { border-collapse: collapse; font-size: 12px; width: max-content; min-width: 100%; }
 table.audit td, table.audit th, table.ui td, table.ui th {
@@ -1781,7 +1726,6 @@ $intro
   <a href="#vert">縦書き</a>
   <a href="#weights">ウェイト</a>
   <a href="#symbols">記号</a>
-  <a href="#presets">プリセット</a>
   <a href="#images">画像</a>
   <a href="#log">測定</a>
   <a href="#probe">任意</a>
@@ -1971,17 +1915,12 @@ $symbol_note
 </div>
 </section>
 
-<section id="presets">
-<h2>プリセット</h2>
-$presets
-</section>
-
 <section id="images">
 <h2>画像</h2>
 <p class="note">ここだけ FreeType で字ごとに描いている。カーニング、locl、ccmp、mkmk は画像に出ない。上の見本がブラウザの組版。Meiryo UI、Yu Gothic UI、Tsim Sans はこの環境に無い。</p>
 <p class="label">ビルド済み Regular の 1 em 目盛り</p>
 <img src="kana-widths.png" alt="ビルド済み Regular。シェーピングなし">
-<p class="label">素材とこのプリセット。シェーピングなし</p>
+<p class="label">素材と律ゴシック UI。シェーピングなし</p>
 <img src="ud-compare.png" alt="素材比較。シェーピングなし">
 <p class="label">未合成。仮名と約物はヒカリ角ゴ Condensed の素の 0.90 em で、製品の焼き込みではない</p>
 <img src="source-mix.png" alt="未合成の素材並び">

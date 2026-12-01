@@ -124,7 +124,7 @@ def _verify_zip_member(path: Path, lock: dict[str, str], checked: set[str] | Non
 
 
 def _expect_policy(recipe: dict) -> None:
-    """プリセットが今のビルドの処理と一致するときだけ進める。"""
+    """レシピが今のビルドの処理と一致するときだけ進める。"""
     policy = recipe["policy"]
     kind = policy.get("kana_fit")
     shared = {
@@ -152,9 +152,9 @@ def _expect_policy(recipe: dict) -> None:
     elif kind == "palt":
         digit_policy = policy.get("fullwidth_digits")
         if digit_policy not in {"em", "trim"}:
-            raise SystemExit(f"プリセット {recipe['id']} の fullwidth_digits={digit_policy} は未対応です")
+            raise SystemExit(f"レシピの fullwidth_digits={digit_policy} は未対応です")
         if digit_policy == "trim" and recipe.get("metrics", {}).get("fullwidth_digit_advance_em") is None:
-            raise SystemExit(f"プリセット {recipe['id']} に全角数字の送りがありません")
+            raise SystemExit("レシピに全角数字の送りがありません")
         shared.update(
             {
                 "kana_fit": "palt",
@@ -184,18 +184,18 @@ def _expect_policy(recipe: dict) -> None:
             }
         )
     else:
-        raise SystemExit(f"プリセット {recipe['id']} の kana_fit={kind} は未対応です")
+        raise SystemExit(f"レシピの kana_fit={kind} は未対応です")
     for key, value in shared.items():
         if policy.get(key) != value:
-            raise SystemExit(f"プリセット {recipe['id']} の {key}={policy.get(key)} は未対応です")
+            raise SystemExit(f"レシピの {key}={policy.get(key)} は未対応です")
     if set(policy["drop_features"]) != drops:
-        raise SystemExit(f"プリセット {recipe['id']} の drop_features は未対応です")
+        raise SystemExit("レシピの drop_features は未対応です")
     if kind in {"source", "palt"} and "kana" not in recipe["sources"]:
-        raise SystemExit(f"プリセット {recipe['id']} に kana 素材がありません")
+        raise SystemExit("レシピに kana 素材がありません")
     if kind == "palt" and "ranges" not in recipe.get("kana", {}):
-        raise SystemExit(f"プリセット {recipe['id']} に仮名の範囲がありません")
+        raise SystemExit("レシピに仮名の範囲がありません")
     if recipe["features"]["hints"]:
-        raise SystemExit(f"プリセット {recipe['id']} のヒント生成は未対応です")
+        raise SystemExit("レシピのヒント生成は未対応です")
     weight_specs(recipe)
 
 
@@ -392,8 +392,8 @@ def make_plan(recipe: dict | None = None) -> dict:
 
 def _candidate_note(recipe: dict) -> str:
     if recipe.get("status") == "candidate":
-        return "このプリセットが製品仕様の対象。出力は未ヒント。実機確認は未了"
-    return "このプリセットは製品候補ではない。出力は未ヒント"
+        return "この設定が製品仕様の対象。出力は未ヒント。実機確認は未了"
+    return "この設定は製品候補ではない。出力は未ヒント"
 
 
 def unapproved_notes(recipe: dict) -> list[str]:
@@ -921,7 +921,7 @@ def _add_codepoints(font, codes, mandatory_count, hard_limit, max_error, cjk, sy
 
 
 def kanji_stem(recipe: dict, spec: dict) -> str:
-    """漢字ファイル名。プリセットの kanji_file が、スタイル名と同じ既定を置き換える。"""
+    """漢字ファイル名。レシピの kanji_file が、スタイル名と同じ既定を置き換える。"""
     table = recipe.get("sources", {}).get("kanji_file") or {}
     if isinstance(table, dict):
         found = table.get(spec["class"], table.get(str(spec["class"])))
