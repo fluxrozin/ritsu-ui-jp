@@ -3,6 +3,8 @@ name = "ritsu-ui-jp"
 version = "0.1.0"
 description = "律ゴシック UI の生成ツール"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     { name = "fluxrozin", email = "fluxrozin@gmail.com" }
 ]

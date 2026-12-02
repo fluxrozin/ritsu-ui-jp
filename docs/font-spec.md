@@ -97,7 +97,7 @@ Web 用 WOFF2 は合格した TTF から、文字を削らずに unicode-range �
 
 Windows 11 の DirectWrite、GDI、Chromium での確認は公開条件である。12〜16px 相当、DPI、行高、欠け、密度、混植、数字、ファミリーとウェイトの選択、読込を含む。Android と iOS も推奨する。未実施を合格にしない。
 
-公開物はフォント、Web 用の CSS、OFL 本文、素材の著作権と改変の説明、README、対応範囲と既知の制約、ハッシュ一覧を含む。コードのライセンスは未決定。
+公開物はフォント、Web 用の CSS、OFL 本文、素材の著作権と改変の説明、README、対応範囲と既知の制約、ハッシュ一覧を含む。生成ツール、テスト、このリポジトリで書いた設定と文書は MIT で、本文は `LICENSE`。
 
 ## 8. 完成条件
 
@@ -107,4 +107,4 @@ Windows 11 の DirectWrite、GDI、Chromium での確認は公開条件である
 
 ## 9. 未了
 
-Windows、Android、iOS の実機確認。OTS と FontBakery。クリーンビルド 2 回の記録。コードライセンス。旧仕様原本は未取得で、取得できたときは差異を照合する。
+Windows、Android、iOS の実機確認。OTS と FontBakery。クリーンビルド 2 回の記録。旧仕様原本は未取得で、取得できたときは差異を照合する。

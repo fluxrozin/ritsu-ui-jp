@@ -7,6 +7,7 @@
 - WSL2 Ubuntu 上の Linux、Python 3.14、uv。依存は fontTools、uharfbuzz、freetype-py、Brotli、Pillow、skia-pathops、pytest。OTS と FontBakery は未導入で、`validate` は実行しない。Windows は描画の確認環境であり、この環境からは実行しない。
 - `configs/sources.lock.toml`：配布 URL、版、SHA-256。ハッシュが違うファイルは使わない。取得物は暗黙に更新しない。
 - `configs/recipe.toml` が生成設定。未知の処理の種類はビルドを止める。
+- 生成ツール、テスト、このリポジトリで書いた設定と文書は MIT。本文は `LICENSE`。フォント生成物は SIL OFL 1.1。`data/web-slices.txt` は Apache-2.0。
 - `data/corpus.txt` は見本文であり、文字集合の定義ではない。文字集合はロックした UCD と素材の cmap から毎回計算する。`data/web-slices.txt` は Web 分割の符号位置で、ライセンスは `data/web-slices.LICENSE`。プロパティ名、追加符号、スタイル名、name テーブルの固定文、必須機能は `configs/recipe.toml` にある。`src/` が生成、`tests/` が契約テスト。`build/` と `dist/` は生成物で、Git の対象にしない。
 
 コマンドは `uv run ritsu-ui-jp` の `fetch`、`inspect`、`plan`、`build`、`validate`、`specimen`、`package`、`repro`。
