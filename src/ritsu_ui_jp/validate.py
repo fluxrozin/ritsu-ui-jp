@@ -138,20 +138,7 @@ def _face_checks(path, font, cmap, required, non_han, diff, source_uvs, recipe) 
     upem = font["head"].unitsPerEm
     checks.append(_weight_class_check(font, recipe, style))
     checks.extend(_layout_order_checks(font, style))
-    if recipe["policy"].get("kana_fit") == "palt":
-        checks.extend(_palt_source_checks(path, font, recipe, style))
-    else:
-        min_side = int(recipe["metrics"]["min_sidebearing"])
-        hira_target = int(round(float(recipe["metrics"]["hiragana_advance_em"]) * upem))
-        kata_target = int(round(float(recipe["metrics"]["katakana_advance_em"]) * upem))
-        mismatches, samples = _fitted_kana_check(
-            font, cmap, upem, min_side, hira_target, kata_target, recipe["policy"].get("kana_fit") == "source"
-        )
-        checks.append(_check(
-            f"{style}-kana-advance",
-            "PASS" if samples and not mismatches else "FAIL",
-            " ".join(mismatches or samples),
-        ))
+    checks.extend(_palt_source_checks(path, font, recipe, style))
     kanji = cmap.get(0x6F22)
     kanji_adv = font["hmtx"][kanji][0] if kanji else None
     checks.append(_check(
@@ -171,20 +158,10 @@ def _face_checks(path, font, cmap, required, non_han, diff, source_uvs, recipe) 
             "PASS" if actual == want else "FAIL",
             f"full {actual} want {want} half {half_adv}",
         ))
-    if recipe["policy"].get("digits") == "base":
-        digit_errors = _source_digit_check(path, font, upem, recipe, style)
-        fw = recipe["metrics"].get("fullwidth_alnum_advance_em")
-        digit_em = recipe["metrics"].get("fullwidth_digit_advance_em")
-        if recipe["policy"].get("fullwidth_digits") == "trim" and digit_em is not None:
-            kept = f"全角数字は {digit_em} em。半角数字は比例のまま。tnum/pnum/zero は未合成"
-        elif fw is not None:
-            kept = f"半角数字は源ノ角ゴシック JP の比例のまま。全角数字の送りは {fw} em。tnum/pnum/zero は未合成"
-        else:
-            kept = "源ノ角ゴシック JP の比例数字を維持。tnum/pnum/zero は未合成"
-        digit_detail = kept if not digit_errors else "; ".join(digit_errors)
-    else:
-        digit_errors = _digit_contract(path, upem)
-        digit_detail = "; ".join(digit_errors) if digit_errors else "ok"
+    digit_errors = _source_digit_check(path, font, upem, recipe, style)
+    digit_em = recipe["metrics"]["fullwidth_digit_advance_em"]
+    kept = f"全角数字は {digit_em} em。半角数字は比例のまま。tnum/pnum/zero は未合成"
+    digit_detail = kept if not digit_errors else "; ".join(digit_errors)
     checks.append(_check(
         f"{style}-digits",
         "PASS" if not digit_errors else "FAIL",
@@ -208,12 +185,9 @@ def _face_checks(path, font, cmap, required, non_han, diff, source_uvs, recipe) 
         "PASS" if mkmk_moved else "FAIL",
         f"{mkmk_on[1][-1].x_offset},{mkmk_on[1][-1].y_offset}" if mkmk_on[1] else "empty",
     ))
-    if recipe["policy"].get("regional_locl") == "full-japanese":
-        checks.extend(_locl_checks(path, font, recipe, style))
-    if recipe["policy"].get("kern") == "kana-pair-donor":
-        checks.extend(_kern_source_checks(path, font, recipe, style))
-    if recipe["policy"].get("vertical_alternates") == "base":
-        checks.extend(_vertical_source_checks(path, font, recipe, style))
+    checks.extend(_locl_checks(path, font, recipe, style))
+    checks.extend(_kern_source_checks(path, font, recipe, style))
+    checks.extend(_vertical_source_checks(path, font, recipe, style))
     adopted = len(diff & set(cmap))
     summary = {
         "style": style,
@@ -226,37 +200,6 @@ def _face_checks(path, font, cmap, required, non_han, diff, source_uvs, recipe) 
         "differential_excluded": len(diff) - adopted,
     }
     return checks, summary
-
-
-def _fitted_kana_check(font, cmap, upem, min_side, hira_target, kata_target, keep_source):
-    def expected(code: int, target: int, hiragana: bool) -> int | None:
-        name = cmap.get(code)
-        if name is None:
-            return None
-        glyph = font["glyf"][name]
-        ink = int(glyph.xMax) - int(glyph.xMin)
-        if target - ink >= min_side * 2:
-            return target
-        if hiragana and ink + min_side * 2 < upem:
-            return ink + min_side * 2
-        return upem
-
-    samples = []
-    mismatches = []
-    for ch, target, hiragana in (
-        ("あ", hira_target, True),
-        ("い", hira_target, True),
-        ("う", hira_target, True),
-        ("ア", kata_target, False),
-        ("イ", kata_target, False),
-        ("ウ", kata_target, False),
-    ):
-        actual = font["hmtx"][cmap[ord(ch)]][0]
-        want = target if keep_source else expected(ord(ch), target, hiragana)
-        samples.append(f"{ch}:{actual}")
-        if want != actual:
-            mismatches.append(f"{ch}:{actual}!={want}")
-    return mismatches, samples
 
 
 _SHAPE: dict[str, tuple] = {}
@@ -825,17 +768,8 @@ def _source_digit_check(path: Path, font, upem: int, recipe: dict, style: str) -
     try:
         src_cmap = source.getBestCmap() or {}
         out_cmap = font.getBestCmap() or {}
-        fw = recipe["metrics"].get("fullwidth_alnum_advance_em")
-        digit_em = recipe["metrics"].get("fullwidth_digit_advance_em")
-        if recipe["policy"].get("fullwidth_digits") == "trim" and digit_em is not None:
-            fw_target = int(round(float(digit_em) * upem))
-            digit_trimmed = True
-        elif fw is not None:
-            fw_target = int(round(float(fw) * upem))
-            digit_trimmed = False
-        else:
-            fw_target = upem
-            digit_trimmed = False
+        digit_em = recipe["metrics"]["fullwidth_digit_advance_em"]
+        fw_target = int(round(float(digit_em) * upem))
         errors = []
         for char in ("0", "A", "０"):
             code = ord(char)
@@ -844,10 +778,7 @@ def _source_digit_check(path: Path, font, upem: int, recipe: dict, style: str) -
                 continue
             src_adv = source["hmtx"][src_cmap[code]][0]
             out_adv = font["hmtx"][out_cmap[code]][0]
-            if char == "０" and (digit_trimmed or fw is not None):
-                want = fw_target
-            else:
-                want = src_adv
+            want = fw_target if char == "０" else src_adv
             if out_adv != want:
                 errors.append(f"{char}:{out_adv}!={want}")
         full = _shape(path, "０１２３４５６７８９", {})
@@ -857,51 +788,6 @@ def _source_digit_check(path: Path, font, upem: int, recipe: dict, style: str) -
         return errors
     finally:
         source.close()
-
-
-def _digit_contract(path: Path, upem: int) -> list[str]:
-    errors = []
-    default = _shape(path, "0123456789", {})
-    tnum = _shape(path, "0123456789", {"tnum": True})
-    pnum = _shape(path, "0123456789", {"pnum": True})
-    both = _shape(path, "0123456789", {"tnum": True, "pnum": True})
-    zero = _shape(path, "0", {"zero": True})
-    zero_t = _shape(path, "0", {"tnum": True, "zero": True})
-    zero_p = _shape(path, "0", {"pnum": True, "zero": True})
-    full = _shape(path, "０１２３４５６７８９", {})
-    full_p = _shape(path, "０１２３４５６７８９", {"pnum": True})
-
-    def advances(result):
-        return [pos.x_advance for pos in result[1]]
-
-    def gids(result):
-        return [info.codepoint for info in result[0]]
-
-    if len(set(advances(default))) != 1:
-        errors.append("default digits are not tabular")
-    if advances(tnum) != advances(default) or gids(tnum) != gids(default):
-        errors.append("tnum differs from default tabular digits")
-    if len(set(advances(pnum))) < 2:
-        errors.append("pnum has no width difference")
-    if gids(both) != gids(pnum):
-        errors.append("tnum+pnum did not resolve to pnum")
-    if gids(zero) == gids(_shape(path, "0", {})):
-        errors.append("zero feature did not change the glyph")
-    if advances(zero_t) != advances(_shape(path, "0", {"tnum": True})):
-        errors.append("tnum+zero changed the tabular width")
-    if advances(zero_p) != [advances(pnum)[0]]:
-        errors.append("pnum+zero changed the proportional width")
-    plain = diagonal_ratio(path, gids(_shape(path, "0", {}))[0])
-    slashed = diagonal_ratio(path, gids(zero)[0])
-    if slashed < plain + 0.08:
-        errors.append(f"slashed zero is not darker on the diagonal ({plain:.2f} -> {slashed:.2f})")
-    if plain > 0.55:
-        errors.append("default zero looks slashed")
-    if any(adv != upem for adv in advances(full)):
-        errors.append("fullwidth digits are not em-wide")
-    if gids(full) != gids(full_p):
-        errors.append("pnum changed fullwidth digits")
-    return errors
 
 
 def diagonal_ratio(path: Path, glyph_id: int) -> float:

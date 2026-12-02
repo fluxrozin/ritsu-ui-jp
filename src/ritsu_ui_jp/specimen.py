@@ -134,7 +134,7 @@ def _kana_widths(image_path: Path, recipe: dict | None = None, fonts: Path | Non
     recipe = recipe or load_recipe()
     fonts = fonts or dist_dir()
     built = fonts / "RitsuSansUIJP-Regular.ttf"
-    if recipe["policy"].get("kana_fit") in {"source", "palt"} and built.exists():
+    if built.exists():
         _built_widths(image_path, built)
         return
     path = SOURCES / "upstream/mplus/MPLUSU-VF.ttf"
@@ -785,11 +785,10 @@ def _fill_open_face(face: dict, font, path: Path, spec: dict, recipe: dict) -> N
     vendor_ok = vendor == str(recipe["names"]["vendor_id"]) and int(os2.fsType) == int(recipe["names"]["fs_type"])
     _add(checks, "pass" if vendor_ok else "fail", "ベンダ", f"{vendor} fsType {os2.fsType}")
     _check_names(checks, font, recipe, spec)
-    if recipe["policy"].get("kana_fit") == "palt":
-        copyright = _english_names(font).get(0, "")
-        need = ("adobe.com", "welai/glow-sans", "MPLUS_FONTS", "notofonts/symbols")
-        lacked = [item for item in need if item not in copyright]
-        _add(checks, "pass" if not lacked else "fail", "著作権表示", "足りない " + ", ".join(lacked) if lacked else "Adobe / Glow / M+ / Symbols")
+    copyright = _english_names(font).get(0, "")
+    need = ("adobe.com", "welai/glow-sans", "MPLUS_FONTS", "notofonts/symbols")
+    lacked = [item for item in need if item not in copyright]
+    _add(checks, "pass" if not lacked else "fail", "著作権表示", "足りない " + ", ".join(lacked) if lacked else "Adobe / Glow / M+ / Symbols")
     kana_path = _source_path(recipe, "kana", spec)
     kanji_path = _source_path(recipe, "kanji", spec)
     rows = _advance_rows(font, cmap, recipe, upem, kana_path, kanji_path)
@@ -837,33 +836,24 @@ def _check_names(checks: list[dict], font, recipe: dict, spec: dict) -> None:
 
 
 def _advance_rows(font, cmap: dict, recipe: dict, upem: int, kana_path: Path, kanji_path: Path) -> list[dict]:
-    palt = recipe["policy"].get("kana_fit") == "palt"
     rows = []
     for char in "永漢":
         rows.append(_advance_row(char, _measured_advance(font, cmap, ord(char)), upem, "1 em"))
-    full_em = recipe["metrics"].get("fullwidth_alnum_advance_em", recipe["metrics"].get("fullwidth_advance_em", 1))
+    full_em = recipe["metrics"].get("fullwidth_advance_em", 1)
     rows.append(_advance_row("Ａ", _measured_advance(font, cmap, ord("Ａ")), int(round(float(full_em) * upem)), "1 em"))
-    if palt:
-        for char in KANA_SAMPLES:
-            rows.append(_advance_row(char, _measured_advance(font, cmap, ord(char)), _baked_advance(kana_path, ord(char)), "仮名の palt"))
-        for char in PUNCT_SAMPLES:
-            rows.append(_advance_row(char, _measured_advance(font, cmap, ord(char)), _baked_advance(kanji_path, ord(char)), "約物の palt"))
-    digit_em = recipe["metrics"].get("fullwidth_digit_advance_em")
-    if recipe["policy"].get("fullwidth_digits") == "trim" and digit_em is not None:
-        target = int(round(float(digit_em) * upem))
-        for char in "０１２３４５６７８９":
-            rows.append(_advance_row(char, _measured_advance(font, cmap, ord(char)), target, "全角数字 0.85 em"))
-    space_em = recipe["metrics"].get("ideographic_space_advance_em")
-    if space_em is not None:
-        rows.append(
-            _advance_row("全角空白", _measured_advance(font, cmap, 0x3000), int(round(float(space_em) * upem)), "全角空白")
-        )
-    if recipe["policy"].get("latin") == "base":
-        rows.append(_advance_row("半角空白", _measured_advance(font, cmap, 0x20), _raw_advance(kanji_path, 0x20), "半角空白"))
-        rows.append(_advance_row("H", _measured_advance(font, cmap, ord("H")), _raw_advance(kanji_path, ord("H")), "半角英字"))
-    if recipe["policy"].get("digits") == "base":
-        for char in "0123456789":
-            rows.append(_advance_row(char, _measured_advance(font, cmap, ord(char)), _raw_advance(kanji_path, ord(char)), "半角数字"))
+    for char in KANA_SAMPLES:
+        rows.append(_advance_row(char, _measured_advance(font, cmap, ord(char)), _baked_advance(kana_path, ord(char)), "仮名の palt"))
+    for char in PUNCT_SAMPLES:
+        rows.append(_advance_row(char, _measured_advance(font, cmap, ord(char)), _baked_advance(kanji_path, ord(char)), "約物の palt"))
+    target = int(round(float(recipe["metrics"]["fullwidth_digit_advance_em"]) * upem))
+    for char in "０１２３４５６７８９":
+        rows.append(_advance_row(char, _measured_advance(font, cmap, ord(char)), target, "全角数字 0.85 em"))
+    space_em = float(recipe["metrics"]["ideographic_space_advance_em"])
+    rows.append(_advance_row("全角空白", _measured_advance(font, cmap, 0x3000), int(round(space_em * upem)), "全角空白"))
+    rows.append(_advance_row("半角空白", _measured_advance(font, cmap, 0x20), _raw_advance(kanji_path, 0x20), "半角空白"))
+    rows.append(_advance_row("H", _measured_advance(font, cmap, ord("H")), _raw_advance(kanji_path, ord("H")), "半角英字"))
+    for char in "0123456789":
+        rows.append(_advance_row(char, _measured_advance(font, cmap, ord(char)), _raw_advance(kanji_path, ord(char)), "半角数字"))
     return rows
 
 
@@ -1428,21 +1418,14 @@ def _marks() -> str:
 
 def _intro(recipe: dict, faces: list[dict], audit: dict) -> str:
     loaded = "、".join(f"{face['style']} {int(face['class'])}" for face in faces) or "なし"
-    if recipe["policy"].get("kana_fit") == "palt":
-        body = (
-            f"状態 {_e(recipe['status'])}。"
-            "仮名199字はヒカリ角ゴ Condensed の輪郭と palt を一度焼いた送り。"
-            "和文約物は源ノ角ゴシックの輪郭と palt。漢字は 1 em。"
-            "全角数字と全角空白は 0.85 em。半角英数字は源ノ角ゴシック JP のまま。"
-            "言語を指定しない locl は日本語。"
-            f"読み込む面: {_e(loaded)}。"
-        )
-    else:
-        body = (
-            f"状態 {_e(recipe['status'])}。"
-            "このページの送りの合否は、palt を焼く製品候補の契約で付けている。"
-            f"読み込む面: {_e(loaded)}。"
-        )
+    body = (
+        f"状態 {_e(recipe['status'])}。"
+        "仮名199字はヒカリ角ゴ Condensed の輪郭と palt を一度焼いた送り。"
+        "和文約物は源ノ角ゴシックの輪郭と palt。漢字は 1 em。"
+        "全角数字と全角空白は 0.85 em。半角英数字は源ノ角ゴシック JP のまま。"
+        "言語を指定しない locl は日本語。"
+        f"読み込む面: {_e(loaded)}。"
+    )
     method = (
         "ブラウザはこのページの分割した WOFF2 を組む。fsSelection、送り、locl、カーニング、結合、縦原点は、"
         "specimen 実行時の TTF を fontTools と HarfBuzz で測っている。"
@@ -1451,10 +1434,8 @@ def _intro(recipe: dict, faces: list[dict], audit: dict) -> str:
     return f"<p class=\"note\">{body}</p><p class=\"note\">{method}</p>{_verdict_html(audit['measured'])}"
 
 
-def _width_note(recipe: dict) -> str:
-    if recipe["policy"].get("kana_fit") == "palt":
-        return "赤線は 1 em。仮名と約物は palt を一度焼いた送りで、漢字の線には乗らない。下の 0.85 em の線は全角数字と全角空白用。半角英数字は比例なので線に乗らない。"
-    return "赤線は 1 em。約物の幅もこの目盛りで見る。"
+def _width_note() -> str:
+    return "赤線は 1 em。仮名と約物は palt を一度焼いた送りで、漢字の線には乗らない。下の 0.85 em の線は全角数字と全角空白用。半角英数字は比例なので線に乗らない。"
 
 
 def _read_metrics(path: Path, style: str) -> dict:
@@ -1590,7 +1571,7 @@ def specimen_html(recipe: dict | None = None) -> str:
         summary=_summary_table(audit["faces"]),
         family_table=_checks_table(audit["family"]),
         advance_table=_advance_table(regular),
-        width_note=_e(_width_note(recipe)),
+        width_note=_e(_width_note()),
         width=_e(WIDTH),
         fw_width=_e(FW_WIDTH),
         ident=_e(IDENT),
