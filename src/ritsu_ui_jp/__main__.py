@@ -11,7 +11,7 @@ from ritsu_ui_jp.build import build_all, license_body, license_header
 from ritsu_ui_jp.config import BUILD, dist_dir, load_recipe
 from ritsu_ui_jp.fetch import fetch
 from ritsu_ui_jp.inspect import inspect_sources
-from ritsu_ui_jp.specimen import write_specimens
+from ritsu_ui_jp.audit import write_audit
 from ritsu_ui_jp.validate import validate
 
 
@@ -26,7 +26,7 @@ def main(argv: list[str] | None = None) -> None:
     build.add_argument("--out", type=Path, default=None)
     check = sub.add_parser("validate")
     check.add_argument("--dist", type=Path, default=None)
-    sub.add_parser("specimen")
+    sub.add_parser("audit")
     sub.add_parser("package")
     repeat = sub.add_parser("repro")
     repeat.add_argument("--weights", default="all")
@@ -52,8 +52,8 @@ def main(argv: list[str] | None = None) -> None:
             print(f"FAIL {item['name']}: {item['detail']}")
         if report["failed"]:
             raise SystemExit(1)
-    elif args.command == "specimen":
-        print(write_specimens())
+    elif args.command == "audit":
+        print(write_audit())
     elif args.command == "package":
         _package()
     elif args.command == "repro":

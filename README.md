@@ -19,13 +19,11 @@ uv sync
 uv run ritsu-ui-jp fetch
 uv run ritsu-ui-jp build --weights all
 uv run ritsu-ui-jp validate
-uv run ritsu-ui-jp specimen
+uv run ritsu-ui-jp audit
 uv run ritsu-ui-jp package
 ```
 
-`fetch` は `configs/sources.lock.toml` のハッシュを確認し、無いファイルだけ取得する。`build` は `configs/recipe.toml` を読み、`dist/` に TTF を、`web/` に unicode-range で割った WOFF2 と CSS を書く。`validate` の結果は `build/validation.json`。見本は `specimens/index.html` と PNG。`package` は同じ出力先に `OFL.txt` と `SHA256SUMS` を書く。
-
-素材が揃っているとき、`specimen` は `specimens/source-mix.png` と `specimens/source-mix-16.png` も書く。これは未合成の見本である。漢字と英数字は源ノ角ゴシック JP 2.005、拡張漢字は源ノ角ゴシック 2.005、仮名と和文約物はヒカリ角ゴ J Condensed v0.93（width 0.9、送り 0.90em）。採用は未承認。
+`fetch` は `configs/sources.lock.toml` のハッシュを確認し、無いファイルだけ取得する。`build` は `configs/recipe.toml` を読み、`dist/` に TTF を、`web/` に unicode-range で割った WOFF2 と CSS を書く。`validate` の結果は `build/validation.json`。`audit` はその記録を `audit/index.html` に写し、送り、数字、結合、地域、カーニング、縦書き、ウェイト、行間の組版を検査の下に置く。TTF は測り直さない。`package` は同じ出力先に `OFL.txt` と `SHA256SUMS` を書く。
 
 送りや素材パスは `configs/recipe.toml` で変える。処理の種類を未知の値にすると、ビルドは止める。
 

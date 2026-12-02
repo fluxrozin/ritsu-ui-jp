@@ -10,7 +10,7 @@ CONFIG = ROOT / "configs"
 SOURCES = ROOT / "sources"
 BUILD = ROOT / "build"
 DATA = ROOT / "data"
-SPECIMENS = ROOT / "specimens"
+AUDIT = ROOT / "audit"
 
 RECIPE_PATH = CONFIG / "recipe.toml"
 LOCK_PATH = CONFIG / "sources.lock.toml"

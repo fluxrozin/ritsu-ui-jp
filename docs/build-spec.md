@@ -4,13 +4,13 @@
 
 ## 1. 構成
 
-- WSL2 Ubuntu 上の Linux、Python 3.14、uv。依存は fontTools、uharfbuzz、freetype-py、Brotli、Pillow、skia-pathops、pytest。OTS と FontBakery は未導入で、`validate` は実行しない。Windows は描画の確認環境であり、この環境からは実行しない。
+- WSL2 Ubuntu 上の Linux、Python 3.14、uv。依存は fontTools、uharfbuzz、freetype-py、Brotli、skia-pathops、pytest。OTS と FontBakery は未導入で、`validate` は実行しない。Windows は描画の確認環境であり、この環境からは実行しない。
 - `configs/sources.lock.toml`：配布 URL、版、SHA-256。ハッシュが違うファイルは使わない。取得物は暗黙に更新しない。
 - `configs/recipe.toml` が生成設定。未知の処理の種類はビルドを止める。
 - 生成ツール、テスト、このリポジトリで書いた設定と文書は MIT。本文は `LICENSE`。フォント生成物は SIL OFL 1.1。`data/web-slices.txt` は Apache-2.0。
-- `data/corpus.txt` は見本文であり、文字集合の定義ではない。文字集合はロックした UCD と素材の cmap から毎回計算する。`data/web-slices.txt` は Web 分割の符号位置で、ライセンスは `data/web-slices.LICENSE`。プロパティ名、追加符号、スタイル名、name テーブルの固定文、必須機能は `configs/recipe.toml` にある。`src/` が生成、`tests/` が契約テスト。`build/` と `dist/` は生成物で、Git の対象にしない。
+- `data/corpus.txt` は見本文であり、文字集合の定義ではない。文字集合はロックした UCD と素材の cmap から毎回計算する。`data/web-slices.txt` は Web 分割の符号位置で、ライセンスは `data/web-slices.LICENSE`。プロパティ名、追加符号、スタイル名、name テーブルの固定文、必須機能は `configs/recipe.toml` にある。`src/` が生成、`tests/` が契約テスト。`build/`、`dist/`、`audit/` は生成物で、Git の対象にしない。
 
-コマンドは `uv run ritsu-ui-jp` の `fetch`、`inspect`、`plan`、`build`、`validate`、`specimen`、`package`、`repro`。
+コマンドは `uv run ritsu-ui-jp` の `fetch`、`inspect`、`plan`、`build`、`validate`、`audit`、`package`、`repro`。
 
 ## 2. ビルドの手順
 
@@ -30,28 +30,30 @@
 
 `validate` が各 TTF に対して記録するもの。
 
-| 検査                 | 合格                                                                                                                                  |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| 必須漢字・必須非漢字 | 源ノ角ゴシック JP と Unihan から独立に計算した集合が cmap にある                                                                      |
-| コーパス             | `data/corpus.txt` の文字が cmap にある                                                                                                |
-| 輪郭                 | 必須文字が `.notdef` や空輪郭ではない                                                                                                 |
-| グリフ数             | 65,535 以下                                                                                                                           |
-| UVS                  | 源ノ角ゴシック JP の UVS と一致                                                                                                       |
-| 機能                 | `kern` `ccmp` `mark` `locl` `mkmk` があり、外すと決めた機能が残っていない                                                             |
-| 名前                 | 英語の組版ファミリー名に Ritsu Sans UI JP があり、name ID 1 に Noto が無い                                                                 |
+| 検査                 | 合格                                                                                                                                                             |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 必須漢字・必須非漢字 | 源ノ角ゴシック JP と Unihan から独立に計算した集合が cmap にある                                                                                                 |
+| コーパス             | `data/corpus.txt` の文字が cmap にある                                                                                                                           |
+| 輪郭                 | 必須文字が `.notdef` や空輪郭ではない                                                                                                                            |
+| グリフ数             | 65,535 以下                                                                                                                                                      |
+| UVS                  | 源ノ角ゴシック JP の UVS と一致                                                                                                                                  |
+| 機能                 | `kern` `ccmp` `mark` `locl` `mkmk` があり、外すと決めた機能が残っていない                                                                                        |
+| 名前                 | 英語の組版ファミリー名に Ritsu Sans UI JP があり、name ID 1 に Noto が無い                                                                                       |
 | 送り                 | 漢字は 1 em。仮名と palt 対象は、その素材を HarfBuzz で `palt` を組んだ advance と placement。全角空白と全角数字はレシピの値。半角数字は源ノ角ゴシック JP のまま |
-| ウェイト番号         | `usWeightClass` がレシピの番号と一致                                                                                                  |
-| テーブル順           | GSUB と GPOS の script、言語、feature がタグ順。地域別言語に `ccmp` と `vert` が残る                                                  |
-| 地域別字形           | 出力 cmap にある地域別 `locl` の行き先が、日本語版の置換と一致                                                                        |
-| カーニング           | 仮名が絡まない組は源ノ角ゴシックのグリフ名と値。仮名が絡む組はヒカリ角ゴ。`/A`、`Б…`、`すヘ` は組版の調整値でも比べる               |
-| 縦書き               | 共有グリフの縦送りが源ノ角ゴシック JP と一致。仮名の縦原点も一致。`ja`、`zh-Hans`、`zh-Hant`、`zh-HK`、`ko` の縦組版が素材と一致     |
-| 組版                 | `か` と結合用濁点は 1 グリフ。`mkmk` のオンとオフで位置が変わる                                                                       |
-| Web                  | 切片の cmap は重ならず、和と各符号の送りが TTF と一致する。CSS の unicode-range と `font-weight` が切片と一致する                      |
-| ウェイト間           | cmap が一致                                                                                                                           |
-| ウェイト             | レシピの公開面が過不足なくある                                                                                                        |
-| 生成物               | ディスク上の TTF、Web 切片、CSS、`index.json` の SHA-256 が、直前の `build.json` と一致                                               |
+| ウェイト番号         | `usWeightClass` がレシピの番号と一致                                                                                                                             |
+| テーブル順           | GSUB と GPOS の script、言語、feature がタグ順。地域別言語に `ccmp` と `vert` が残る                                                                             |
+| 地域別字形           | 出力 cmap にある地域別 `locl` の行き先が、日本語版の置換と一致                                                                                                   |
+| カーニング           | 仮名が絡まない組は源ノ角ゴシックのグリフ名と値。仮名が絡む組はヒカリ角ゴ。`/A`、`Б…`、`すヘ` は組版の調整値でも比べる                                            |
+| 縦書き               | 共有グリフの縦送りが源ノ角ゴシック JP と一致。仮名の縦原点も一致。`ja`、`zh-Hans`、`zh-Hant`、`zh-HK`、`ko` の縦組版が素材と一致                                 |
+| 組版                 | `か` と結合用濁点は 1 グリフ。`mkmk` のオンとオフで位置が変わる                                                                                                  |
+| Web                  | 切片の cmap は重ならず、和と各符号の送りが TTF と一致する。CSS の unicode-range と `font-weight` が切片と一致する                                                |
+| ウェイト間           | cmap が一致                                                                                                                                                      |
+| ウェイト             | レシピの公開面が過不足なくある                                                                                                                                   |
+| 生成物               | ディスク上の TTF、Web 切片、CSS、`index.json` の SHA-256 が、直前の `build.json` と一致                                                                          |
 
 `validate` は FAIL があると終了コード 1 で戻る。実行しないものは不合格にしない。`windows`、`android-ios`、`visual-approval` は NOT_RUN として残す。OTS と FontBakery は未実施であり、公開条件からは外していない。
+
+`audit` は `build/validation.json` を読み、`audit/index.html` に検査行と、送り、数字、結合、地域、カーニング、縦書き、ウェイトの組版を書く。行間の節は合否を出さない。TTF を測り直さない。JSON が無いときはその旨を書き、検査行を作らない。PNG は書かない。OTS、FontBakery、repro の合否はこのページに書かない。
 
 `repro` は `build/repro-a` と `build/repro-b` で 2 回ビルドし、TTF、Web 切片、CSS、`index.json` の SHA-256 を比べる。一致しないときは失敗。2026-12-02 の記録は `configs/repro-2026-12-02.md`。`package` は同じ出力先に OFL と `SHA256SUMS` を書く。
 
