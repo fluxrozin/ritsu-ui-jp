@@ -29,10 +29,12 @@ uv run ritsu-ui-jp package
 
 送りや素材パスは `configs/recipe.toml` で変える。処理の種類を未知の値にすると、ビルドは止める。
 
-別ディレクトリでもう一度作り、ハッシュが一致するか見る。
+2 回ビルドしてハッシュが一致するか見る。
 
 ```bash
-uv run ritsu-ui-jp build --weights all --out build/repro-b
+uv run ritsu-ui-jp repro
 ```
+
+2026-12-02 の結果は `configs/repro-2026-12-02.md`。`build/repro-a` と `build/repro-b` の TTF、WOFF2、CSS、`index.json` は一致し、`dist/` の同じファイルとも同じだった。
 
 生成したフォントは OS へインストールしない。Windows、Android、iOS ではまだ確認していない。

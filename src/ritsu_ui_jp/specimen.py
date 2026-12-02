@@ -484,7 +484,7 @@ GATES = (
     ("skip", "FontBakery", "未導入。公開条件からは外していない"),
     ("skip", "Windows", "DirectWrite と GDI と Chromium は未実施"),
     ("skip", "Android / iOS", "実機が無い"),
-    ("skip", "repro", "クリーンビルド 2 回の SHA-256 一致は未記録"),
+    ("pass", "repro", "2026-12-02 に2回の SHA-256 が一致。記録は configs/repro-2026-12-02.md"),
     ("skip", "意匠", "実機での目視の承認は未了"),
 )
 _SOURCE_CACHE: dict[Path, tuple[dict, dict, dict] | None] = {}
@@ -1179,7 +1179,7 @@ def _verdict_html(checks: list[dict]) -> str:
         text = f"測定 {len(checks)} 件のうち FAIL が {len(fails)} 件（{shown}{extra}）。未実施は合格に数えない。"
         kind = "fail"
     else:
-        text = f"測定 {len(checks)} 件に FAIL は無い。未実施の OTS、FontBakery、実機、2 回ビルドは合格に数えない。"
+        text = f"測定 {len(checks)} 件に FAIL は無い。未実施の OTS、FontBakery、実機は合格に数えない。"
         kind = "pass"
     return f'<p class="verdict {kind}">{_e(text)}</p>'
 
@@ -1714,7 +1714,7 @@ $intro
 
 <section id="audit">
 <h2>監査</h2>
-<p class="note">上の一文が、このページの測定結果。FAIL の行は赤線、注記は灰線。PNG は下の「画像」に分けてあり、字ごとの FreeType なのでカーニング、locl、ccmp、mkmk は入らない。OTS、FontBakery、Windows、Android、iOS、2 回ビルドは測定していない。</p>
+<p class="note">上の一文が、このページの測定結果。FAIL の行は赤線、注記は灰線。PNG は下の「画像」に分けてあり、字ごとの FreeType なのでカーニング、locl、ccmp、mkmk は入らない。OTS、FontBakery、Windows、Android、iOS はこのページでは測定していない。2 回ビルドの記録は configs/repro-2026-12-02.md。</p>
 $summary
 <h3>ファミリー</h3>
 $family_table

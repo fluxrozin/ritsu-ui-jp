@@ -53,7 +53,7 @@
 
 `validate` は FAIL があると終了コード 1 で戻る。実行しないものは不合格にしない。`windows`、`android-ios`、`visual-approval` は NOT_RUN として残す。OTS と FontBakery は未実施であり、公開条件からは外していない。
 
-`repro` は別ディレクトリで 2 回ビルドし、TTF と Web 切片と CSS の SHA-256 を比べる。一致しないときは失敗。`package` は同じ出力先に OFL と `SHA256SUMS` を書く。
+`repro` は `build/repro-a` と `build/repro-b` で 2 回ビルドし、TTF、Web 切片、CSS、`index.json` の SHA-256 を比べる。一致しないときは失敗。2026-12-02 の記録は `configs/repro-2026-12-02.md`。`package` は同じ出力先に OFL と `SHA256SUMS` を書く。
 
 期待する送りは、生成時の割当表ではなく、固定した素材を HarfBuzz で組んだ `palt` の advance と placement から計算する。テストの期待値を、不具合に合わせて書き換えない。ビルド開始時に、開く素材をロックのハッシュ、またはヒカリ角ゴの ZIP の中身と照合する。
 
@@ -61,7 +61,7 @@
 
 送り、素材パス、処理の種類は `configs/recipe.toml` にある。処理の種類を未知の値にするとビルドは止まる。
 
-公開前に残るのは、Windows を含む実機、OTS、FontBakery、`repro` の記録。明示のない公開と Git 操作はしない。
+公開前に残るのは、Windows を含む実機、OTS、FontBakery。`repro` は 2026-12-02 に記録した。明示のない公開と Git 操作はしない。
 
 ## 5. 先行技術
 

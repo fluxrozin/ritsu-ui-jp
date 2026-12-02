@@ -103,8 +103,8 @@ Windows 11 の DirectWrite、GDI、Chromium での確認は公開条件である
 
 必須漢字と必須非漢字と源ノ角ゴシック JP の UVS が全公開ウェイトにあり、cmap がウェイト間で一致する。グリフ数は各 face 65,535 以下。空輪郭や `.notdef` への誤割当が必須文字に無い。全角数字は 0.85 em で揃い、半角数字は源ノ角ゴシック JP の比例のまま。外すと決めた機能が残っていない。`ccmp` と `mkmk` が標本文字列で働く。
 
-これに加え、Windows の実機確認、OTS、固定版 FontBakery の未解決 FAIL と ERROR が無いこと、クリーンビルド 2 回の SHA-256 一致、素材の権利確認。OTS と FontBakery は現在の `validate` では実行しない。未実施は合格にしない。任意差分漢字や記号が予算で残ったことだけでは不合格にしない。
+これに加え、Windows の実機確認、OTS、固定版 FontBakery の未解決 FAIL と ERROR が無いこと、素材の権利確認。クリーンビルド 2 回の SHA-256 一致は 2026-12-02 に記録した（`configs/repro-2026-12-02.md`）。OTS と FontBakery は現在の `validate` では実行しない。未実施は合格にしない。任意差分漢字や記号が予算で残ったことだけでは不合格にしない。
 
 ## 9. 未了
 
-Windows、Android、iOS の実機確認。OTS と FontBakery。クリーンビルド 2 回の記録。旧仕様原本は未取得で、取得できたときは差異を照合する。
+Windows、Android、iOS の実機確認。OTS と FontBakery。旧仕様原本は未取得で、取得できたときは差異を照合する。
