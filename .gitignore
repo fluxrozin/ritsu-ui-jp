@@ -1,6 +1,7 @@
 # Python-generated files
 __pycache__/
 *.py[oc]
+.pytest_cache/
 build/
 dist/
 wheels/
@@ -9,8 +10,8 @@ wheels/
 # Virtual environments
 .venv
 
-# Upstream originals, generated fonts, specimens, and intermediate reports
+# Upstream originals, generated fonts, audit pages, and intermediate reports
 sources/
 build/
 dist/
-specimens/
+audit/

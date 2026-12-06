@@ -1,0 +1,7 @@
+# デスクトップ用 TTF の上限。Web の切片には適用しない。
+[file_size]
+FAIL_SIZE = 20971520
+
+# 製品仕様の命令なし TTF を維持する。検査自体は有効。
+[overrides.smart_dropout]
+lacks-smart-dropout = "WARN"

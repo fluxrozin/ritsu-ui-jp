@@ -1,11 +1,9 @@
-import tomllib
-
 import pytest
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont
 
 from ritsu_ui_jp.build import _expect_policy, _tighten_advance, kanji_stem, palt_adjustments, range_codes
-from ritsu_ui_jp.config import CONFIG, load_preset, load_recipe
+from ritsu_ui_jp.config import load_recipe
 from ritsu_ui_jp.sets import differential_han, required_kanji
 from ritsu_ui_jp.validate import ratio_from_bitmap
 
@@ -49,52 +47,24 @@ def test_required_and_differential_sets():
     assert differential_han({2, 3, 5, 9}, han, {2, 4}) == {3, 5}
 
 
-def test_preset4_policy_ranges_and_stems():
-    with (CONFIG / "presets" / "4.toml").open("rb") as handle:
-        recipe = tomllib.load(handle)
-    recipe["id"] = "4"
+def test_recipe_ranges_stems_and_policy():
+    recipe = load_recipe()
     _expect_policy(recipe)
+    assert "id" not in recipe
+    assert recipe["status"] == "candidate"
     kana = range_codes(recipe["kana"]["ranges"])
     assert len(kana) == 199
     assert 0x3042 in kana and 0x30FC in kana and 0x31FF in kana
     assert 0x3099 not in kana and 0xFF66 not in kana
     exclude = range_codes(recipe["palt"]["exclude"]["ranges"])
     assert 0xFF10 in exclude and 0x0020 in exclude and 0xFF61 in exclude
+    assert 0xFF21 in exclude
     assert 0x3001 not in exclude and 0x3042 not in exclude
     assert kanji_stem(recipe, {"class": 100, "file": "Thin"}) == "ExtraLight"
     assert kanji_stem(recipe, {"class": 350, "file": "DemiLight"}) == "Normal"
     assert kanji_stem(recipe, {"class": 900, "file": "Black"}) == "Heavy"
     assert kanji_stem({"sources": {}}, {"class": 400, "file": "Regular"}) == "Regular"
-
-
-def test_preset5_trims_fullwidth_digits_only():
-    with (CONFIG / "presets" / "5.toml").open("rb") as handle:
-        recipe = tomllib.load(handle)
-    recipe["id"] = "5"
-    _expect_policy(recipe)
     assert recipe["policy"]["fullwidth_digits"] == "trim"
-    assert float(recipe["metrics"]["fullwidth_digit_advance_em"]) == 0.85
-    assert float(recipe["metrics"]["ideographic_space_advance_em"]) == 0.85
-    exclude = range_codes(recipe["palt"]["exclude"]["ranges"])
-    assert 0xFF10 in exclude and 0xFF21 in exclude
-
-
-def test_required_features_follow_the_candidate():
-    recipe = load_preset("6")
-    assert recipe["features"]["required"] == ["kern", "ccmp", "mark", "locl", "mkmk"]
-    assert recipe["features"]["omit"] == ["tnum", "pnum", "zero"]
-    assert recipe["features"]["emoji"] is False
-    assert recipe["features"]["hints"] is False
-    assert recipe["names"]["vendor_id"] == "RITU"
-    assert recipe["weights"]["style"]["400"] == "Regular"
-    assert recipe["weights"]["ribbi"]["700"] is True
-
-
-def test_preset6_keeps_preset5_metrics_and_adds_locl():
-    with (CONFIG / "presets" / "6.toml").open("rb") as handle:
-        recipe = tomllib.load(handle)
-    recipe["id"] = "6"
-    _expect_policy(recipe)
     assert recipe["policy"]["regional_locl"] == "full-japanese"
     assert recipe["policy"]["symbols"] == "missing-category"
     assert float(recipe["metrics"]["fullwidth_digit_advance_em"]) == 0.85
@@ -102,13 +72,15 @@ def test_preset6_keeps_preset5_metrics_and_adds_locl():
     assert "tnum" not in recipe["policy"]["drop_features"]
 
 
-def test_active_policy_still_matches():
-    _expect_policy(load_recipe())
-    for preset in ("1", "2", "3"):
-        with (CONFIG / "presets" / f"{preset}.toml").open("rb") as handle:
-            recipe = tomllib.load(handle)
-        recipe["id"] = preset
-        _expect_policy(recipe)
+def test_required_features_follow_the_candidate():
+    recipe = load_recipe()
+    assert recipe["features"]["required"] == ["kern", "ccmp", "mark", "locl", "mkmk"]
+    assert recipe["features"]["omit"] == ["tnum", "pnum", "zero"]
+    assert recipe["features"]["emoji"] is False
+    assert recipe["features"]["hints"] is False
+    assert recipe["names"]["vendor_id"] == "RITU"
+    assert recipe["weights"]["style"]["400"] == "Regular"
+    assert recipe["weights"]["ribbi"]["700"] is True
 
 
 def test_palt_values_for_book_and_regular():
@@ -135,9 +107,7 @@ def test_shared_palt_glyph_is_baked_once():
     from ritsu_ui_jp.convert import otf_to_ttf
     from ritsu_ui_jp.layout import drop_features, extract_kern_pairs
 
-    with (CONFIG / "presets" / "4.toml").open("rb") as handle:
-        recipe = tomllib.load(handle)
-    recipe["id"] = "4"
+    recipe = load_recipe()
     base = TTFont("sources/upstream/source-han/jp/SourceHanSansJP-Regular.otf")
     donor = TTFont("sources/upstream/glow/j-condensed/GlowSansJ-Condensed-Book.otf")
     try:
@@ -328,7 +298,7 @@ def test_replaced_glyph_keeps_vertical_origin():
 def test_weight_check_requires_every_public_face(tmp_path):
     from ritsu_ui_jp.validate import _weight_check
 
-    recipe = load_preset("6")
+    recipe = load_recipe()
     regular = tmp_path / "RitsuSansUIJP-Regular.ttf"
     regular.write_bytes(b"")
     check = _weight_check([regular], recipe)
@@ -352,7 +322,7 @@ def test_candidate_license_names_source_han_and_symbols():
     from ritsu_ui_jp.build import _copyright_for, license_body, license_header
     from ritsu_ui_jp.config import SOURCES, load_lock
 
-    recipe = load_preset("6")
+    recipe = load_recipe()
     text = license_header(recipe) + license_body(recipe)
     assert "Name 'Source'" in license_body(recipe)
     assert "notofonts/symbols" in _copyright_for(recipe)
@@ -414,7 +384,7 @@ def test_named_kern_keeps_unencoded_ellipsis_pair():
 
     font = TTFont("sources/upstream/source-han/jp/SourceHanSansJP-Regular.otf")
     try:
-        recipe = load_preset("6")
+        recipe = load_recipe()
         kana = range_codes(recipe["kana"]["ranges"])
         pairs = extract_kern_pairs(font)
         kept = keep_named_pairs(pairs, font, kana)
@@ -617,3 +587,46 @@ def test_glow_member_matches_locked_zip():
     path = SOURCES / "upstream/glow/j-condensed/GlowSansJ-Condensed-Book.otf"
     lock = {item["path"]: item["sha256"] for item in load_lock()["file"]}
     assert _verify_zip_member(path, lock)
+
+
+def test_ccmp_probe_requires_opentype_substitution():
+    from pathlib import Path
+
+    from ritsu_ui_jp.validate import _ccmp_check
+
+    source = Path("sources/upstream/source-han/jp/SourceHanSansJP-Regular.otf")
+    assert _ccmp_check(source, "Regular")["status"] == "PASS"
+
+
+def test_enclosing_marks_have_gdef_mark_class_and_keep_their_advances():
+    from ritsu_ui_jp.build import _classify_enclosing_marks
+
+    with TTFont("sources/upstream/source-han/jp/SourceHanSansJP-Regular.otf") as font:
+        cmap = font.getBestCmap()
+        marks = [cmap[code] for code in (0x20DD, 0x20DE)]
+        metrics = {name: font["hmtx"][name] for name in marks}
+        _classify_enclosing_marks(font)
+        classes = font["GDEF"].table.GlyphClassDef.classDefs
+        assert [classes[name] for name in marks] == [3, 3]
+        assert {name: font["hmtx"][name] for name in marks} == metrics
+        assert classes.get(cmap[ord("A")], 0) != 3
+
+
+def test_copyright_preserves_mplus_license_and_binary_notices():
+    from ritsu_ui_jp.build import _copyright_for
+
+    recipe = load_recipe()
+    with TTFont("sources/" + recipe["sources"]["marks"]) as font:
+        assert font["name"].getDebugName(0) in _copyright_for(recipe)
+    with open("sources/licenses/mplusu-OFL.txt", encoding="utf-8") as source:
+        assert source.readline().strip() in _copyright_for(recipe)
+
+
+def test_font_stamp_uses_a_fixed_valid_opentype_date():
+    from fontTools.misc.timeTools import timestampSinceEpoch
+
+    from ritsu_ui_jp.build import _stamp
+
+    with TTFont("sources/upstream/source-han/jp/SourceHanSansJP-Regular.otf") as font:
+        _stamp(font)
+        assert font["head"].created == font["head"].modified == timestampSinceEpoch(0)

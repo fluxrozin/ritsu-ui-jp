@@ -16,7 +16,7 @@ from pathlib import Path
 from fontTools.subset import Options, Subsetter
 from fontTools.ttLib import TTFont
 
-from ritsu_ui_jp.config import BUILD, DATA
+from ritsu_ui_jp.config import BUILD, DATA, FONT_TIMESTAMP
 
 # data/web-slices.txt の行数。Google Fonts の japanese_default と同じ 120 枚。
 PRIORITY_SLICES = 120
@@ -298,8 +298,8 @@ def _subset_woff2(ttf_bytes: bytes, unicodes: tuple[int, ...]) -> bytes:
     subsetter = Subsetter(options=_subset_options())
     subsetter.populate(unicodes=unicodes)
     subsetter.subset(font)
-    font["head"].created = 0
-    font["head"].modified = 0
+    font["head"].created = FONT_TIMESTAMP
+    font["head"].modified = FONT_TIMESTAMP
     font["head"].checkSumAdjustment = 0
     font.flavor = "woff2"
     font.recalcTimestamp = False

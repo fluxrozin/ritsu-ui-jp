@@ -45,3 +45,63 @@ def test_css_roundtrip_keeps_the_range_and_swap():
             "unicodes": {0x41, 0x42, 0x3042},
         }
     ]
+
+
+def test_web_validation_detects_lost_uvs_and_ccmp(tmp_path):
+    from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
+    from fontTools.fontBuilder import FontBuilder
+    from fontTools.pens.ttGlyphPen import TTGlyphPen
+    from fontTools.ttLib.tables._c_m_a_p import CmapSubtable
+
+    from ritsu_ui_jp.config import FONT_TIMESTAMP
+    from ritsu_ui_jp.validate import _woff_check
+
+    base, mark, selector = 0x304B, 0x309A, 0xE0100
+    builder = FontBuilder(1000, isTTF=True)
+    builder.font.recalcTimestamp = False
+    builder.font["head"].created = builder.font["head"].modified = FONT_TIMESTAMP
+    names = [".notdef", "kana", "mark", "ligature"]
+    builder.setupGlyphOrder(names)
+    builder.setupCharacterMap({base: "kana", mark: "mark"})
+    builder.setupGlyf({name: TTGlyphPen(None).glyph() for name in names})
+    builder.setupHorizontalMetrics({".notdef": (1000, 0), "kana": (1000, 0), "mark": (0, 0), "ligature": (900, 0)})
+    builder.setupHorizontalHeader(ascent=900, descent=-100)
+    addOpenTypeFeaturesFromString(
+        builder.font, "languagesystem DFLT dflt; feature ccmp { sub kana mark by ligature; } ccmp;"
+    )
+    uvs = CmapSubtable.newSubtable(14)
+    uvs.platformID, uvs.platEncID, uvs.language = 0, 5, 0
+    uvs.cmap = {}
+    uvs.uvsDict = {selector: [(base, "ligature")]}
+    builder.font["cmap"].tables.append(uvs)
+
+    ttf = tmp_path / "RitsuSansUIJP-Regular.ttf"
+    web = tmp_path / "web"
+    web.mkdir()
+    [(index, _)] = assign_slices({base, mark})
+    path = web / f"RitsuSansUIJP-Regular.{index}.woff2"
+
+    def write_slice():
+        builder.font.flavor = "woff2"
+        builder.font.save(path)
+        builder.font.flavor = None
+
+    write_slice()
+    assert _woff_check(ttf, builder.font, "Regular")["status"] == "PASS"
+    uvs.uvsDict[selector] = [(base, "mark")]
+    write_slice()
+    uvs.uvsDict[selector] = [(base, "ligature")]
+    result = _woff_check(ttf, builder.font, "Regular")
+    assert result["status"] == "FAIL"
+    assert "UVS target" in result["detail"]
+
+    builder.font["cmap"].tables.remove(uvs)
+    gsub = builder.font["GSUB"]
+    del builder.font["GSUB"]
+    write_slice()
+    builder.font["cmap"].tables.append(uvs)
+    builder.font["GSUB"] = gsub
+    result = _woff_check(ttf, builder.font, "Regular")
+    assert result["status"] == "FAIL"
+    assert "UVS missing 1" in result["detail"]
+    assert "ccmp" in result["detail"]
