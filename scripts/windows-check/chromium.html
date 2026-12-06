@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<title>Ritsu Sans UI JP Windows Chromium check</title>
+<link rel="stylesheet" href="../../dist/web/RitsuSansUIJP.css">
+<style>
+@font-face { font-family: RitsuReference; src: url("../../dist/RitsuSansUIJP-Regular.ttf"); }
+body { margin: 32px; color: #222; background: white; font: 14px sans-serif; }
+.sample { font-family: "Ritsu Sans UI JP"; }
+.row { line-height: 1.4; }
+pre { white-space: pre-wrap; }
+</style>
+<h1>律ゴシック UI</h1>
+<div id="rows"></div>
+<pre id="result">pending</pre>
+<script>
+(async () => {
+  const result = document.querySelector('#result');
+  try {
+    const family = '"Ritsu Sans UI JP"';
+    const text = '設定「メッセージ」 Account 01　¥12,480　ツシソン　0O 1Il';
+    const samples = ['か\u309a','e\u031b\u031b','\"À','\"Д','葛\u{e0100}','葛\u{e0101}'];
+    const weights = [100, 300, 350, 400, 500, 700, 900];
+    const loads = {};
+    for (const weight of weights) {
+      loads[weight] = (await document.fonts.load(weight + ' 14px ' + family, text)).length;
+      for (const px of [12, 14, 16]) {
+        const row = document.createElement('div');
+        row.className = 'row';
+        row.textContent = weight + ' / ' + px + ' px　';
+        const sample = document.createElement('span');
+        sample.className = 'sample';
+        sample.style.cssText = 'font-size:' + px + 'px;font-weight:' + weight;
+        sample.textContent = text;
+        row.append(sample);
+        document.querySelector('#rows').append(row);
+      }
+    }
+    await document.fonts.load('14px ' + family, samples.join(''));
+    await document.fonts.load('14px RitsuReference', samples.join('') + text);
+    await document.fonts.ready;
+    const canvas = document.createElement('canvas');
+    canvas.width = 640; canvas.height = 46;
+    const ctx = canvas.getContext('2d');
+    function measure(family, sample, kern = 'normal') {
+      ctx.clearRect(0,0,640,46);
+      ctx.font = '14px ' + family;
+      ctx.fontKerning = kern;
+      const width = ctx.measureText(sample).width;
+      ctx.fillText(sample, 4, 32);
+      return { width, image: canvas.toDataURL() };
+    }
+    const comparison = [...samples, text].map(sample => {
+      const web = measure(family, sample);
+      const ttf = measure('RitsuReference', sample);
+      return {sample, web: web.width, ttf: ttf.width, pixels_equal: web.image === ttf.image,
+        web_kern_delta: web.width - measure(family, sample, 'none').width,
+        ttf_kern_delta: ttf.width - measure('RitsuReference', sample, 'none').width};
+    });
+    result.textContent = JSON.stringify({dpr: devicePixelRatio, loads, comparison}, null, 2);
+  } catch (error) { result.textContent = 'ERROR ' + error.stack; }
+})();
+</script>

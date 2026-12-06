@@ -236,6 +236,11 @@ url = "https://github.com/welai/glow-sans/releases/download/v0.93/GlowSansJ-Cond
 sha256 = "3b6d38f707d204a2e8341b06ff0402dd9bb7daa095a6d5ab9da132c1966597b5"
 
 [[file]]
+path = "licenses/glow-sans-v0.93-OFL.txt"
+url = "https://raw.githubusercontent.com/welai/glow-sans/v0.93/OFL.txt"
+sha256 = "294348a0b170240633883e62548c2d3bc76306a5571a5235b2e407e0ace3b232"
+
+[[file]]
 path = "licenses/source-han-sans-LICENSE.txt"
 url = "https://raw.githubusercontent.com/adobe-fonts/source-han-sans/2.005R/LICENSE.txt"
 sha256 = "fcac737e761ec63dbfbdce11030a1780161920d80315edba9c8beff1c2bac5a2"

@@ -1,0 +1,18 @@
+{
+  "source_commit": "89b847ffeaa138fea8b5117968f5f464e5f117ba",
+  "inputs_sha256": {
+    "configs/recipe.toml": "da5cb49a4d22ca09cc13513f4408b2676d6ba012cbfd54d42b70ea18a24f769b",
+    "configs/sources.lock.toml": "7b47bb1f939ffdc0535159316822a2ce05314cffeff82bf16f32550455ca8347",
+    "uv.lock": "aba8d720398f7b683b4537e8bdc77d84da235a47725a1cc50c2ac92d092ed8b9",
+    "configs/fontbakery-ttf.toml": "82aae4815921f13f3ffe720a88fbe78f3c1dc9031d519c3e098d3c40a9de068b"
+  },
+  "approved_zip_sha256": "bc5ca3b0c336790d97af1e238e154f431cae86f2f04a36e082a6967ef8a4407c",
+  "approved_zip_members": 1455,
+  "environment": {
+    "platform": "WSL2 Ubuntu",
+    "python": "3.14",
+    "ots": "9.2.0",
+    "fontbakery": "1.1.0",
+    "freetype_dropout": "2.13.2"
+  }
+}

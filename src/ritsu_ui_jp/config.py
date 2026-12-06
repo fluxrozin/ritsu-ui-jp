@@ -28,6 +28,16 @@ def dist_dir() -> Path:
     return ROOT / "dist"
 
 
+def build_report_path(dist: Path) -> Path:
+    path = dist / "build.json"
+    if not path.is_file():
+        # 旧出力も、従来の記録とハッシュが一致すれば検査・梱包できる。
+        legacy = BUILD / "build.json"
+        if legacy.is_file():
+            return legacy
+    return path
+
+
 def load_lock() -> dict:
     with LOCK_PATH.open("rb") as handle:
         return tomllib.load(handle)

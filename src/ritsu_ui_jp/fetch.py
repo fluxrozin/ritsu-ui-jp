@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import hashlib
+import shutil
 import urllib.request
 import zipfile
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from ritsu_ui_jp.config import SOURCES, load_lock
 
@@ -17,11 +20,15 @@ def fetch() -> None:
         if not path.exists():
             print(f"download {item['path']}", flush=True)
             request = urllib.request.Request(item["url"], headers={"User-Agent": "ritsu-ui-jp"})
-            with urllib.request.urlopen(request, timeout=180) as response:
-                path.write_bytes(response.read())
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
-        if digest != item["sha256"]:
-            raise SystemExit(f"ハッシュ不一致: {item['path']} {digest}")
+            with NamedTemporaryFile(dir=path.parent, delete_on_close=False) as temporary:
+                with urllib.request.urlopen(request, timeout=180) as response:
+                    shutil.copyfileobj(response, temporary)
+                temporary.seek(0)
+                _check_hash(temporary, item)
+                Path(temporary.name).replace(path)
+        else:
+            with path.open("rb") as stream:
+                _check_hash(stream, item)
         print(f"ok {item['path']}")
     jp_zip = SOURCES / "upstream/noto/16_NotoSansJP.zip"
     cjk_zip = SOURCES / "upstream/noto/06_NotoSansCJKjp.zip"
@@ -47,3 +54,9 @@ def fetch() -> None:
                 target = glow_dir / name
                 if not target.exists():
                     target.write_bytes(archive.read(name))
+
+
+def _check_hash(stream, item: dict) -> None:
+    digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    if digest != item["sha256"]:
+        raise SystemExit(f"ハッシュ不一致: {item['path']} {digest}")

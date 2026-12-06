@@ -7,12 +7,13 @@ import json
 import unicodedata
 import zipfile
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from fontTools.otlLib.builder import buildLookup, buildSingleSubstSubtable
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import OverlapMode, instantiateVariableFont
 
-from ritsu_ui_jp.config import BUILD, FONT_TIMESTAMP, ROOT, SOURCES, dist_dir, load_lock, load_recipe, weight_specs
+from ritsu_ui_jp.config import FONT_TIMESTAMP, ROOT, SOURCES, dist_dir, load_lock, load_recipe, weight_specs
 from ritsu_ui_jp.web import finalize_web, public_slices, publish_style_web
 from ritsu_ui_jp.convert import draw_glyph, measure_width, otf_to_ttf, shift_glyph
 from ritsu_ui_jp.layout import (
@@ -168,10 +169,9 @@ def build_all(weights: list[int] | None = None, out_dir: Path | None = None, rec
     _verify_sources(recipe, selected)
     out = out_dir or dist_dir()
     out.mkdir(parents=True, exist_ok=True)
-    BUILD.mkdir(parents=True, exist_ok=True)
     print("文字集合を計算", flush=True)
     plan = make_plan(recipe)
-    plan_path = BUILD / "plan.json"
+    plan_path = out / "plan.json"
     _write_json(plan_path, _public_plan(plan))
     print(
         f"  必須漢字 {len(plan['required'])} 欠落 {len(plan['missing'])} "
@@ -201,7 +201,7 @@ def build_all(weights: list[int] | None = None, out_dir: Path | None = None, rec
         "web_index_sha256": web["index_sha256"],
         "unapproved": unapproved_notes(recipe),
     }
-    _write_json(BUILD / "build.json", report)
+    _write_json(out / "build.json", report)
     return report
 
 
@@ -251,15 +251,15 @@ def build_face(recipe: dict, plan: dict, spec: dict, out_dir: Path) -> dict:
     apply_style_bits(base, weight, style, info)
     metrics = fit_vertical_metrics(base)
     _stamp(base)
-    tmp = BUILD / "tmp"
-    tmp.mkdir(parents=True, exist_ok=True)
-    ttf_tmp = tmp / f"RitsuSansUIJP-{style}.ttf"
+    ttf_path = out_dir / f"RitsuSansUIJP-{style}.ttf"
     base.recalcTimestamp = False
-    base.save(ttf_tmp, reorderTables=True)
-    # 再読込できるものだけ公開先へ移す。
-    TTFont(ttf_tmp)
-    ttf_path = out_dir / ttf_tmp.name
-    ttf_path.write_bytes(ttf_tmp.read_bytes())
+    with NamedTemporaryFile(dir=out_dir, delete_on_close=False) as temporary:
+        base.save(temporary, reorderTables=True)
+        temporary.flush()
+        # 再読込できるものだけ出力先へ移す。
+        with TTFont(temporary.name):
+            pass
+        Path(temporary.name).replace(ttf_path)
     web_face = publish_style_web(ttf_path, out_dir)
     cmap = _cmap(TTFont(ttf_path))
     return {
@@ -918,12 +918,16 @@ def _manufacturer(_recipe: dict) -> str:
 
 
 def license_header(recipe: dict) -> str:
-    return "\n".join([_copyright_for(recipe), "", _license_notice(recipe), ""])
+    glow_notice = _locked_license("licenses/glow-sans-v0.93-OFL.txt").splitlines()[0]
+    return "\n".join([_copyright_for(recipe), glow_notice, "", _license_notice(recipe), ""])
 
 
 def license_body(_recipe: dict) -> str:
     """採用した主素材のライセンス原文。"""
-    rel = "licenses/source-han-sans-LICENSE.txt"
+    return _locked_license("licenses/source-han-sans-LICENSE.txt")
+
+
+def _locked_license(rel: str) -> str:
     path = SOURCES / rel
     digest = next(item["sha256"] for item in load_lock()["file"] if item["path"] == rel)
     _require_sha256(path, digest)
@@ -962,7 +966,11 @@ def _public_plan(plan: dict) -> dict:
 
 def _write_json(path: Path, payload) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    with NamedTemporaryFile(dir=path.parent, mode="w", encoding="utf-8", delete_on_close=False) as temporary:
+        json.dump(payload, temporary, ensure_ascii=False, indent=2)
+        temporary.write("\n")
+        temporary.flush()
+        Path(temporary.name).replace(path)
 
 
 def _sha256(path: Path) -> str:

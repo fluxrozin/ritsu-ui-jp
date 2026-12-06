@@ -1,0 +1,217 @@
+{
+  "browser": "Google Chrome",
+  "version": "158.0.8127.108",
+  "windows_build": "10.0.26300.10075",
+  "results": [
+    {
+      "dpr": 1,
+      "loads": {
+        "100": 5,
+        "300": 5,
+        "350": 5,
+        "400": 5,
+        "500": 5,
+        "700": 5,
+        "900": 5
+      },
+      "comparison": [
+        {
+          "sample": "か゚",
+          "web": 14,
+          "ttf": 14,
+          "pixels_equal": true,
+          "web_kern_delta": 0,
+          "ttf_kern_delta": 0
+        },
+        {
+          "sample": "e̛̛",
+          "web": 6.2138671875,
+          "ttf": 7.7559967041015625,
+          "pixels_equal": false,
+          "web_kern_delta": 0,
+          "ttf_kern_delta": 0
+        },
+        {
+          "sample": "\"À",
+          "web": 15.1619873046875,
+          "ttf": 15.1619873046875,
+          "pixels_equal": false,
+          "web_kern_delta": 0,
+          "ttf_kern_delta": 0
+        },
+        {
+          "sample": "\"Д",
+          "web": 16.61798095703125,
+          "ttf": 16.61798095703125,
+          "pixels_equal": true,
+          "web_kern_delta": 0,
+          "ttf_kern_delta": 0
+        },
+        {
+          "sample": "葛󠄀",
+          "web": 14,
+          "ttf": 14,
+          "pixels_equal": true,
+          "web_kern_delta": 0,
+          "ttf_kern_delta": 0
+        },
+        {
+          "sample": "葛󠄁",
+          "web": 14,
+          "ttf": 14,
+          "pixels_equal": true,
+          "web_kern_delta": 0,
+          "ttf_kern_delta": 0
+        },
+        {
+          "sample": "設定「メッセージ」 Account 01　¥12,480　ツシソン　0O 1Il",
+          "web": 342.66375732421875,
+          "ttf": 342.66375732421875,
+          "pixels_equal": true,
+          "web_kern_delta": -0.6719970703125,
+          "ttf_kern_delta": -0.6719970703125
+        }
+      ]
+    },
+    {
+      "dpr": 1.25,
+      "loads": {
+        "100": 5,
+        "300": 5,
+        "350": 5,
+        "400": 5,
+        "500": 5,
+        "700": 5,
+        "900": 5
+      },
+      "comparison": [
+        {
+          "sample": "か゚",
+          "web": 14,
+          "ttf": 14,
+          "pixels_equal": true,
+          "web_kern_delta": 0,
+          "ttf_kern_delta": 0
+        },
+        {
+          "sample": "e̛̛",
+          "web": 6.2138671875,
+          "ttf": 7.7559967041015625,
+          "pixels_equal": false,
+          "web_kern_delta": 0,
+          "ttf_kern_delta": 0
+        },
+        {
+          "sample": "\"À",
+          "web": 15.1619873046875,
+          "ttf": 15.1619873046875,
+          "pixels_equal": false,
+          "web_kern_delta": 0,
+          "ttf_kern_delta": 0
+        },
+        {
+          "sample": "\"Д",
+          "web": 16.61798095703125,
+          "ttf": 16.61798095703125,
+          "pixels_equal": true,
+          "web_kern_delta": 0,
+          "ttf_kern_delta": 0
+        },
+        {
+          "sample": "葛󠄀",
+          "web": 14,
+          "ttf": 14,
+          "pixels_equal": true,
+          "web_kern_delta": 0,
+          "ttf_kern_delta": 0
+        },
+        {
+          "sample": "葛󠄁",
+          "web": 14,
+          "ttf": 14,
+          "pixels_equal": true,
+          "web_kern_delta": 0,
+          "ttf_kern_delta": 0
+        },
+        {
+          "sample": "設定「メッセージ」 Account 01　¥12,480　ツシソン　0O 1Il",
+          "web": 342.66375732421875,
+          "ttf": 342.66375732421875,
+          "pixels_equal": true,
+          "web_kern_delta": -0.6719970703125,
+          "ttf_kern_delta": -0.6719970703125
+        }
+      ]
+    },
+    {
+      "dpr": 1.5,
+      "loads": {
+        "100": 5,
+        "300": 5,
+        "350": 5,
+        "400": 5,
+        "500": 5,
+        "700": 5,
+        "900": 5
+      },
+      "comparison": [
+        {
+          "sample": "か゚",
+          "web": 14,
+          "ttf": 14,
+          "pixels_equal": true,
+          "web_kern_delta": 0,
+          "ttf_kern_delta": 0
+        },
+        {
+          "sample": "e̛̛",
+          "web": 6.2138671875,
+          "ttf": 7.7559967041015625,
+          "pixels_equal": false,
+          "web_kern_delta": 0,
+          "ttf_kern_delta": 0
+        },
+        {
+          "sample": "\"À",
+          "web": 15.1619873046875,
+          "ttf": 15.1619873046875,
+          "pixels_equal": false,
+          "web_kern_delta": 0,
+          "ttf_kern_delta": 0
+        },
+        {
+          "sample": "\"Д",
+          "web": 16.61798095703125,
+          "ttf": 16.61798095703125,
+          "pixels_equal": true,
+          "web_kern_delta": 0,
+          "ttf_kern_delta": 0
+        },
+        {
+          "sample": "葛󠄀",
+          "web": 14,
+          "ttf": 14,
+          "pixels_equal": true,
+          "web_kern_delta": 0,
+          "ttf_kern_delta": 0
+        },
+        {
+          "sample": "葛󠄁",
+          "web": 14,
+          "ttf": 14,
+          "pixels_equal": true,
+          "web_kern_delta": 0,
+          "ttf_kern_delta": 0
+        },
+        {
+          "sample": "設定「メッセージ」 Account 01　¥12,480　ツシソン　0O 1Il",
+          "web": 342.66375732421875,
+          "ttf": 342.66375732421875,
+          "pixels_equal": true,
+          "web_kern_delta": -0.6719970703125,
+          "ttf_kern_delta": -0.6719970703125
+        }
+      ]
+    }
+  ]
+}

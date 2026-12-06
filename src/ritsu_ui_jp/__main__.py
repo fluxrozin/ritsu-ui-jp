@@ -6,11 +6,11 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
-from tempfile import NamedTemporaryFile
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from ritsu_ui_jp.build import build_all, license_body, license_header
-from ritsu_ui_jp.config import BUILD, DATA, ROOT, dist_dir, load_recipe
+from ritsu_ui_jp.config import BUILD, DATA, ROOT, build_report_path, dist_dir, load_recipe
 from ritsu_ui_jp.fetch import fetch
 from ritsu_ui_jp.inspect import inspect_sources
 from ritsu_ui_jp.audit import write_audit
@@ -31,6 +31,7 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("audit")
     package = sub.add_parser("package")
     package.add_argument("--dist", type=Path, default=None)
+    package.add_argument("--out", type=Path, default=None)
     repeat = sub.add_parser("repro")
     repeat.add_argument("--weights", default="all")
     args = parser.parse_args(argv)
@@ -58,26 +59,38 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "audit":
         print(write_audit())
     elif args.command == "package":
-        _package(args.dist)
+        _package(args.dist, args.out)
     elif args.command == "repro":
         weights = None if args.weights == "all" else [int(item) for item in args.weights.split(",")]
-        first = build_all(weights, BUILD / "repro-a")
-        second = build_all(weights, BUILD / "repro-b")
-        same = [
-            a["sha256"] == b["sha256"]
-            and [item["sha256"] for item in a["web_slices"]] == [item["sha256"] for item in b["web_slices"]]
-            for a, b in zip(first["faces"], second["faces"], strict=True)
-        ]
-        same.append(first["web_css_sha256"] == second["web_css_sha256"])
-        same.append(first["web_index_sha256"] == second["web_index_sha256"])
-        print(json.dumps({"match": all(same), "hashes": [a["sha256"] for a in first["faces"]]}))
-        if not all(same):
+        BUILD.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(dir=BUILD, prefix="repro-") as workspace:
+            first, second = Path(workspace) / "a", Path(workspace) / "b"
+            report = build_all(weights, first)
+            build_all(weights, second)
+            first_hashes = _font_hashes(first)
+            second_hashes = _font_hashes(second)
+        different = sorted(name for name in first_hashes.keys() | second_hashes.keys()
+                           if first_hashes.get(name) != second_hashes.get(name))
+        print(json.dumps({"match": not different, "files": len(first_hashes),
+                          "hashes": [face["sha256"] for face in report["faces"]],
+                          "differences": different}))
+        if different:
             raise SystemExit("クリーンビルド2回の TTF と Web 切片の SHA-256 が一致しません")
 
 
-def _package(dist: Path | None = None) -> None:
+def _font_hashes(dist: Path) -> dict[str, str]:
+    web = dist / "web"
+    paths = [*dist.glob("*.ttf"), *web.glob("*.woff2"), web / "RitsuSansUIJP.css", web / "index.json"]
+    hashes = {}
+    for path in sorted(paths):
+        with path.open("rb") as stream:
+            hashes[path.relative_to(dist).as_posix()] = hashlib.file_digest(stream, "sha256").hexdigest()
+    return hashes
+
+
+def _package(dist: Path | None = None, output: Path | None = None) -> None:
     dist = dist or dist_dir()
-    manifest_path = BUILD / "build.json"
+    manifest_path = build_report_path(dist)
     if not manifest_path.is_file():
         raise SystemExit("build.json がありません。先に全ウェイトをビルドしてください。")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -85,7 +98,8 @@ def _package(dist: Path | None = None) -> None:
     if report["failed"]:
         raise SystemExit("内部検査に失敗しました。試作 ZIP を作成できません。")
     recipe = load_recipe()
-    output = BUILD / "RitsuSansUIJP-candidate.zip"
+    output = output or BUILD / "RitsuSansUIJP-candidate.zip"
+    output.parent.mkdir(parents=True, exist_ok=True)
     _write_package(dist, output, license_header(recipe) + license_body(recipe), manifest)
     print(output)
 

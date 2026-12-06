@@ -1,0 +1,56 @@
+name: Font checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      font_check:
+        description: Font generation and checks to run after pytest
+        type: choice
+        default: regular
+        options:
+          - regular
+          - full
+          - repro
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: '0.13.10'
+          enable-cache: true
+      - name: Sync locked dependencies
+        run: uv sync --locked
+      - name: Fetch and verify font sources
+        run: uv run --no-sync ritsu-ui-jp fetch
+      - name: Run tests
+        run: uv run --no-sync pytest
+      - name: Build Regular and compare two clean outputs
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.font_check == 'regular' }}
+        run: uv run --no-sync ritsu-ui-jp repro --weights 400
+      - name: Build twice and compare all font files
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.font_check == 'repro' }}
+        run: uv run --no-sync ritsu-ui-jp repro
+      - name: Build all weights and run internal checks
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.font_check == 'full' }}
+        run: |
+          uv run --no-sync ritsu-ui-jp build --weights all
+          uv run --no-sync ritsu-ui-jp validate
+      - name: Install the external font validators
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.font_check == 'full' }}
+        run: |
+          uv venv --python 3.12 build/external/fontbakery
+          uv pip install --python build/external/fontbakery/bin/python fontbakery==1.1.0 opentype-sanitizer==9.2.0
+      - name: Run OTS and FontBakery
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.font_check == 'full' }}
+        run: bash scripts/check-external.sh

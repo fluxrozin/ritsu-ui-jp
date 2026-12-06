@@ -50,13 +50,15 @@
 | Web                  | 切片の cmap・UVS の和と各符号の送りが TTF と一致する。仮名の切片でも `ccmp` が働き、CSS の unicode-range と `font-weight` は切片と一致する                         |
 | ウェイト間           | cmap が一致                                                                                                                                                      |
 | ウェイト             | レシピの公開面が過不足なくある                                                                                                                                   |
-| 生成物               | ディスク上の TTF、Web 切片、CSS、`index.json` の SHA-256 が、直前の `build.json` と一致                                                                          |
+| 生成物               | ディスク上の TTF、Web 切片、CSS、`index.json` の SHA-256 が、対象出力先の `build.json` と一致                                                                  |
 
 `validate` は FAIL があると終了コード 1 で戻る。`windows`、`android-ios`、`visual-approval` は NOT_RUN として残す。OTS と FontBakery の結果は外部検査の記録で確認する。
 
 `audit` は `build/validation.json` を読み、検査対象ディレクトリ内の切片を使った組版と検査行を `audit/index.html` に書く。行間の節は合否を出さない。TTF を測り直さない。JSON が無いときはその旨を書き、検査行を作らない。PNG は書かない。OTS、FontBakery、repro の合否はこのページに書かない。
 
-`repro` は `build/repro-a` と `build/repro-b` で 2 回ビルドし、TTF、Web 切片、CSS、`index.json` の SHA-256 を比べる。一致しないときは失敗。2026-12-02 の記録は `configs/repro-2026-12-02.md`。`package` は内部検査を通った TTF とインデックス記載の WOFF2、CSS、インデックス、配布用 README、ライセンス、`SHA256SUMS` を `build/RitsuSansUIJP-candidate.zip` にまとめる。
+`build` は出力先に `build.json` と `plan.json` を保存する。`validate` と `package` は対象出力先の `build.json` を使う。旧出力は、従来の `build/build.json` とハッシュが一致すれば使える。単独の `plan` は `build/plan.json` に書く。
+
+`repro` は実行ごとに独立した一時ディレクトリを2つ使い、TTF、Web 切片、CSS、`index.json` のパスと実ファイルの SHA-256 を比べる。一致しないときは差異のあるパスを出力して失敗する。`package` は内部検査を通った TTF とインデックス記載の WOFF2、CSS、インデックス、配布用 README、ライセンス、`SHA256SUMS` を `build/RitsuSansUIJP-candidate.zip` にまとめる。`--out` で別の ZIP パスを指定できる。
 
 期待する送りは、生成時の割当表ではなく、固定した素材を HarfBuzz で組んだ `palt` の advance と placement から計算する。テストの期待値を、不具合に合わせて書き換えない。ビルド開始時に、開く素材をロックのハッシュ、またはヒカリ角ゴの ZIP の中身と照合する。
 
@@ -71,23 +73,10 @@ OTS 9.2.0 は全 TTF・全 WOFF2、FontBakery 1.1.0 の Universal プロファ�
 ```bash
 uv venv --python 3.12 build/external/fontbakery
 uv pip install --python build/external/fontbakery/bin/python fontbakery==1.1.0 opentype-sanitizer==9.2.0
-build/external/fontbakery/bin/python - <<'PY'
-from pathlib import Path
-import ots
-
-dist = Path("dist")
-fonts = sorted(dist.glob("RitsuSansUIJP-*.ttf"))
-web_fonts = sorted((dist / "web").glob("RitsuSansUIJP-*.woff2"))
-if not fonts or not web_fonts:
-    raise SystemExit("検査対象の TTF または WOFF2 がありません")
-for path in fonts + web_fonts:
-    print(path, flush=True)
-    ots.sanitize(str(path), "/dev/null", check=True)
-PY
-build/external/fontbakery/bin/fontbakery check-universal \
-  --configuration configs/fontbakery-ttf.toml \
-  --json build/external/fontbakery.json dist/RitsuSansUIJP-*.ttf
+bash scripts/check-external.sh
 ```
+
+詳細は `build/external/ots.json` に、FontBakery は `build/external/fontbakery.json` と `build/external/fontbakery-network.json` に保存する。版と名前の照会は直列に実行し、失敗時は終了コードに反映する。GitHub Actions の手動実行 `full` は、全7面の生成と内部検査の後に同じスクリプトを実行する。
 
 同じ試作の `audit` を使い、Windows の Chromium で、切片をまたぐ結合・カーニングと日本語異体字の表示を確認する。明示のない公開と Git 操作はしない。
 

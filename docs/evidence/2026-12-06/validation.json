@@ -1,0 +1,1169 @@
+{
+  "counts": {
+    "PASS": 214,
+    "FAIL": 0,
+    "NOT_RUN": 3,
+    "NA": 0
+  },
+  "failed": [],
+  "checks": [
+    {
+      "name": "weights",
+      "status": "PASS",
+      "detail": "7 faces"
+    },
+    {
+      "name": "Black-required-kanji",
+      "status": "PASS",
+      "detail": "missing 0"
+    },
+    {
+      "name": "Black-required-non-han",
+      "status": "PASS",
+      "detail": "missing 0"
+    },
+    {
+      "name": "Black-corpus",
+      "status": "PASS",
+      "detail": "ok"
+    },
+    {
+      "name": "Black-ink",
+      "status": "PASS",
+      "detail": "empty-or-notdef 0"
+    },
+    {
+      "name": "Black-glyph-limit",
+      "status": "PASS",
+      "detail": "54540"
+    },
+    {
+      "name": "Black-uvs",
+      "status": "PASS",
+      "detail": "out 14795 src 14795"
+    },
+    {
+      "name": "Black-features",
+      "status": "PASS",
+      "detail": "ok"
+    },
+    {
+      "name": "Black-dropped-features",
+      "status": "PASS",
+      "detail": "ok"
+    },
+    {
+      "name": "Black-name",
+      "status": "PASS",
+      "detail": "Ritsu Sans UI JP Black"
+    },
+    {
+      "name": "Black-copyright",
+      "status": "PASS",
+      "detail": "素材の著作権表記と一致"
+    },
+    {
+      "name": "Black-enclosing-marks",
+      "status": "PASS",
+      "detail": "GDEF mark class"
+    },
+    {
+      "name": "Black-font-date",
+      "status": "PASS",
+      "detail": "1970-01-01 UTC"
+    },
+    {
+      "name": "Black-weight-class",
+      "status": "PASS",
+      "detail": "900"
+    },
+    {
+      "name": "Black-GSUB-order",
+      "status": "PASS",
+      "detail": "aalt aalt aalt aalt aalt aalt aalt aalt aalt aalt aalt ccmp ccmp ccmp ccmp ccmp ccmp ccmp ccmp ccmp ccmp ccmp dlig dlig dlig dlig dlig dlig dlig dlig dlig dlig dlig hist hist hist hist hist hist hist hist hist hist hist jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp90 jp90 jp90 jp90 jp90 jp90 jp90 jp90 jp90 jp90 jp90 liga liga liga liga liga liga liga liga liga liga liga locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl nlck nlck nlck nlck nlck nlck nlck nlck nlck nlck nlck ruby ruby ruby ruby ruby ruby ruby ruby ruby ruby ruby vert vert vert vert vert vert vert vert vert vert vert vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2"
+    },
+    {
+      "name": "Black-GPOS-order",
+      "status": "PASS",
+      "detail": "kern mark mark mark mark mark mark mark mark mark mark mark mkmk vert vert vert vert vert vert vert vert vert vert vert vkrn vkrn vkrn vkrn vkrn vkrn vkrn vkrn vkrn vkrn vkrn"
+    },
+    {
+      "name": "Black-langsys",
+      "status": "PASS",
+      "detail": "ccmp vert を維持"
+    },
+    {
+      "name": "Black-kana-advance",
+      "status": "PASS",
+      "detail": "palt 199"
+    },
+    {
+      "name": "Black-palt-advance",
+      "status": "PASS",
+      "detail": "palt 54"
+    },
+    {
+      "name": "Black-palt-placement",
+      "status": "PASS",
+      "detail": "compared 253 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "Black-kanji-advance",
+      "status": "PASS",
+      "detail": "1000"
+    },
+    {
+      "name": "Black-ideographic-space",
+      "status": "PASS",
+      "detail": "full 850 want 850 half 229"
+    },
+    {
+      "name": "Black-digits",
+      "status": "PASS",
+      "detail": "全角数字は 0.85 em。半角数字は比例のまま。tnum/pnum/zero は未合成"
+    },
+    {
+      "name": "Black-ccmp",
+      "status": "PASS",
+      "detail": "か＋半濁点 1 / 2 (on/off)"
+    },
+    {
+      "name": "Black-mkmk",
+      "status": "PASS",
+      "detail": "260,145"
+    },
+    {
+      "name": "Black-locl",
+      "status": "PASS",
+      "detail": "compared 78 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "Black-kern-source",
+      "status": "PASS",
+      "detail": "compared 19533 uncompared 230 mismatch 0"
+    },
+    {
+      "name": "Black-vertical-advance",
+      "status": "PASS",
+      "detail": "compared 16742 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "Black-vertical-origin",
+      "status": "PASS",
+      "detail": "compared 199 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "Black-vertical-shape",
+      "status": "PASS",
+      "detail": "compared 25 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "Black-woff2",
+      "status": "PASS",
+      "detail": "206 枚"
+    },
+    {
+      "name": "Bold-required-kanji",
+      "status": "PASS",
+      "detail": "missing 0"
+    },
+    {
+      "name": "Bold-required-non-han",
+      "status": "PASS",
+      "detail": "missing 0"
+    },
+    {
+      "name": "Bold-corpus",
+      "status": "PASS",
+      "detail": "ok"
+    },
+    {
+      "name": "Bold-ink",
+      "status": "PASS",
+      "detail": "empty-or-notdef 0"
+    },
+    {
+      "name": "Bold-glyph-limit",
+      "status": "PASS",
+      "detail": "54540"
+    },
+    {
+      "name": "Bold-uvs",
+      "status": "PASS",
+      "detail": "out 14795 src 14795"
+    },
+    {
+      "name": "Bold-features",
+      "status": "PASS",
+      "detail": "ok"
+    },
+    {
+      "name": "Bold-dropped-features",
+      "status": "PASS",
+      "detail": "ok"
+    },
+    {
+      "name": "Bold-name",
+      "status": "PASS",
+      "detail": "Ritsu Sans UI JP Bold"
+    },
+    {
+      "name": "Bold-copyright",
+      "status": "PASS",
+      "detail": "素材の著作権表記と一致"
+    },
+    {
+      "name": "Bold-enclosing-marks",
+      "status": "PASS",
+      "detail": "GDEF mark class"
+    },
+    {
+      "name": "Bold-font-date",
+      "status": "PASS",
+      "detail": "1970-01-01 UTC"
+    },
+    {
+      "name": "Bold-weight-class",
+      "status": "PASS",
+      "detail": "700"
+    },
+    {
+      "name": "Bold-GSUB-order",
+      "status": "PASS",
+      "detail": "aalt aalt aalt aalt aalt aalt aalt aalt aalt aalt aalt ccmp ccmp ccmp ccmp ccmp ccmp ccmp ccmp ccmp ccmp ccmp dlig dlig dlig dlig dlig dlig dlig dlig dlig dlig dlig hist hist hist hist hist hist hist hist hist hist hist jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp90 jp90 jp90 jp90 jp90 jp90 jp90 jp90 jp90 jp90 jp90 liga liga liga liga liga liga liga liga liga liga liga locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl nlck nlck nlck nlck nlck nlck nlck nlck nlck nlck nlck ruby ruby ruby ruby ruby ruby ruby ruby ruby ruby ruby vert vert vert vert vert vert vert vert vert vert vert vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2"
+    },
+    {
+      "name": "Bold-GPOS-order",
+      "status": "PASS",
+      "detail": "kern mark mark mark mark mark mark mark mark mark mark mark mkmk vert vert vert vert vert vert vert vert vert vert vert vkrn vkrn vkrn vkrn vkrn vkrn vkrn vkrn vkrn vkrn vkrn"
+    },
+    {
+      "name": "Bold-langsys",
+      "status": "PASS",
+      "detail": "ccmp vert を維持"
+    },
+    {
+      "name": "Bold-kana-advance",
+      "status": "PASS",
+      "detail": "palt 199"
+    },
+    {
+      "name": "Bold-palt-advance",
+      "status": "PASS",
+      "detail": "palt 54"
+    },
+    {
+      "name": "Bold-palt-placement",
+      "status": "PASS",
+      "detail": "compared 253 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "Bold-kanji-advance",
+      "status": "PASS",
+      "detail": "1000"
+    },
+    {
+      "name": "Bold-ideographic-space",
+      "status": "PASS",
+      "detail": "full 850 want 850 half 227"
+    },
+    {
+      "name": "Bold-digits",
+      "status": "PASS",
+      "detail": "全角数字は 0.85 em。半角数字は比例のまま。tnum/pnum/zero は未合成"
+    },
+    {
+      "name": "Bold-ccmp",
+      "status": "PASS",
+      "detail": "か＋半濁点 1 / 2 (on/off)"
+    },
+    {
+      "name": "Bold-mkmk",
+      "status": "PASS",
+      "detail": "246,148"
+    },
+    {
+      "name": "Bold-locl",
+      "status": "PASS",
+      "detail": "compared 78 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "Bold-kern-source",
+      "status": "PASS",
+      "detail": "compared 20712 uncompared 230 mismatch 0"
+    },
+    {
+      "name": "Bold-vertical-advance",
+      "status": "PASS",
+      "detail": "compared 16742 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "Bold-vertical-origin",
+      "status": "PASS",
+      "detail": "compared 199 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "Bold-vertical-shape",
+      "status": "PASS",
+      "detail": "compared 25 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "Bold-woff2",
+      "status": "PASS",
+      "detail": "206 枚"
+    },
+    {
+      "name": "DemiLight-required-kanji",
+      "status": "PASS",
+      "detail": "missing 0"
+    },
+    {
+      "name": "DemiLight-required-non-han",
+      "status": "PASS",
+      "detail": "missing 0"
+    },
+    {
+      "name": "DemiLight-corpus",
+      "status": "PASS",
+      "detail": "ok"
+    },
+    {
+      "name": "DemiLight-ink",
+      "status": "PASS",
+      "detail": "empty-or-notdef 0"
+    },
+    {
+      "name": "DemiLight-glyph-limit",
+      "status": "PASS",
+      "detail": "54540"
+    },
+    {
+      "name": "DemiLight-uvs",
+      "status": "PASS",
+      "detail": "out 14795 src 14795"
+    },
+    {
+      "name": "DemiLight-features",
+      "status": "PASS",
+      "detail": "ok"
+    },
+    {
+      "name": "DemiLight-dropped-features",
+      "status": "PASS",
+      "detail": "ok"
+    },
+    {
+      "name": "DemiLight-name",
+      "status": "PASS",
+      "detail": "Ritsu Sans UI JP DemiLight"
+    },
+    {
+      "name": "DemiLight-copyright",
+      "status": "PASS",
+      "detail": "素材の著作権表記と一致"
+    },
+    {
+      "name": "DemiLight-enclosing-marks",
+      "status": "PASS",
+      "detail": "GDEF mark class"
+    },
+    {
+      "name": "DemiLight-font-date",
+      "status": "PASS",
+      "detail": "1970-01-01 UTC"
+    },
+    {
+      "name": "DemiLight-weight-class",
+      "status": "PASS",
+      "detail": "350"
+    },
+    {
+      "name": "DemiLight-GSUB-order",
+      "status": "PASS",
+      "detail": "aalt aalt aalt aalt aalt aalt aalt aalt aalt aalt aalt ccmp ccmp ccmp ccmp ccmp ccmp ccmp ccmp ccmp ccmp ccmp dlig dlig dlig dlig dlig dlig dlig dlig dlig dlig dlig hist hist hist hist hist hist hist hist hist hist hist jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp90 jp90 jp90 jp90 jp90 jp90 jp90 jp90 jp90 jp90 jp90 liga liga liga liga liga liga liga liga liga liga liga locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl nlck nlck nlck nlck nlck nlck nlck nlck nlck nlck nlck ruby ruby ruby ruby ruby ruby ruby ruby ruby ruby ruby vert vert vert vert vert vert vert vert vert vert vert vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2"
+    },
+    {
+      "name": "DemiLight-GPOS-order",
+      "status": "PASS",
+      "detail": "kern mark mark mark mark mark mark mark mark mark mark mark mkmk vert vert vert vert vert vert vert vert vert vert vert vkrn vkrn vkrn vkrn vkrn vkrn vkrn vkrn vkrn vkrn vkrn"
+    },
+    {
+      "name": "DemiLight-langsys",
+      "status": "PASS",
+      "detail": "ccmp vert を維持"
+    },
+    {
+      "name": "DemiLight-kana-advance",
+      "status": "PASS",
+      "detail": "palt 199"
+    },
+    {
+      "name": "DemiLight-palt-advance",
+      "status": "PASS",
+      "detail": "palt 54"
+    },
+    {
+      "name": "DemiLight-palt-placement",
+      "status": "PASS",
+      "detail": "compared 253 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "DemiLight-kanji-advance",
+      "status": "PASS",
+      "detail": "1000"
+    },
+    {
+      "name": "DemiLight-ideographic-space",
+      "status": "PASS",
+      "detail": "full 850 want 850 half 223"
+    },
+    {
+      "name": "DemiLight-digits",
+      "status": "PASS",
+      "detail": "全角数字は 0.85 em。半角数字は比例のまま。tnum/pnum/zero は未合成"
+    },
+    {
+      "name": "DemiLight-ccmp",
+      "status": "PASS",
+      "detail": "か＋半濁点 1 / 2 (on/off)"
+    },
+    {
+      "name": "DemiLight-mkmk",
+      "status": "PASS",
+      "detail": "191,153"
+    },
+    {
+      "name": "DemiLight-locl",
+      "status": "PASS",
+      "detail": "compared 78 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "DemiLight-kern-source",
+      "status": "PASS",
+      "detail": "compared 20504 uncompared 230 mismatch 0"
+    },
+    {
+      "name": "DemiLight-vertical-advance",
+      "status": "PASS",
+      "detail": "compared 16742 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "DemiLight-vertical-origin",
+      "status": "PASS",
+      "detail": "compared 199 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "DemiLight-vertical-shape",
+      "status": "PASS",
+      "detail": "compared 25 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "DemiLight-woff2",
+      "status": "PASS",
+      "detail": "206 枚"
+    },
+    {
+      "name": "Light-required-kanji",
+      "status": "PASS",
+      "detail": "missing 0"
+    },
+    {
+      "name": "Light-required-non-han",
+      "status": "PASS",
+      "detail": "missing 0"
+    },
+    {
+      "name": "Light-corpus",
+      "status": "PASS",
+      "detail": "ok"
+    },
+    {
+      "name": "Light-ink",
+      "status": "PASS",
+      "detail": "empty-or-notdef 0"
+    },
+    {
+      "name": "Light-glyph-limit",
+      "status": "PASS",
+      "detail": "54540"
+    },
+    {
+      "name": "Light-uvs",
+      "status": "PASS",
+      "detail": "out 14795 src 14795"
+    },
+    {
+      "name": "Light-features",
+      "status": "PASS",
+      "detail": "ok"
+    },
+    {
+      "name": "Light-dropped-features",
+      "status": "PASS",
+      "detail": "ok"
+    },
+    {
+      "name": "Light-name",
+      "status": "PASS",
+      "detail": "Ritsu Sans UI JP Light"
+    },
+    {
+      "name": "Light-copyright",
+      "status": "PASS",
+      "detail": "素材の著作権表記と一致"
+    },
+    {
+      "name": "Light-enclosing-marks",
+      "status": "PASS",
+      "detail": "GDEF mark class"
+    },
+    {
+      "name": "Light-font-date",
+      "status": "PASS",
+      "detail": "1970-01-01 UTC"
+    },
+    {
+      "name": "Light-weight-class",
+      "status": "PASS",
+      "detail": "300"
+    },
+    {
+      "name": "Light-GSUB-order",
+      "status": "PASS",
+      "detail": "aalt aalt aalt aalt aalt aalt aalt aalt aalt aalt aalt ccmp ccmp ccmp ccmp ccmp ccmp ccmp ccmp ccmp ccmp ccmp dlig dlig dlig dlig dlig dlig dlig dlig dlig dlig dlig hist hist hist hist hist hist hist hist hist hist hist jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp90 jp90 jp90 jp90 jp90 jp90 jp90 jp90 jp90 jp90 jp90 liga liga liga liga liga liga liga liga liga liga liga locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl nlck nlck nlck nlck nlck nlck nlck nlck nlck nlck nlck ruby ruby ruby ruby ruby ruby ruby ruby ruby ruby ruby vert vert vert vert vert vert vert vert vert vert vert vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2"
+    },
+    {
+      "name": "Light-GPOS-order",
+      "status": "PASS",
+      "detail": "kern mark mark mark mark mark mark mark mark mark mark mark mkmk vert vert vert vert vert vert vert vert vert vert vert vkrn vkrn vkrn vkrn vkrn vkrn vkrn vkrn vkrn vkrn vkrn"
+    },
+    {
+      "name": "Light-langsys",
+      "status": "PASS",
+      "detail": "ccmp vert を維持"
+    },
+    {
+      "name": "Light-kana-advance",
+      "status": "PASS",
+      "detail": "palt 199"
+    },
+    {
+      "name": "Light-palt-advance",
+      "status": "PASS",
+      "detail": "palt 54"
+    },
+    {
+      "name": "Light-palt-placement",
+      "status": "PASS",
+      "detail": "compared 253 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "Light-kanji-advance",
+      "status": "PASS",
+      "detail": "1000"
+    },
+    {
+      "name": "Light-ideographic-space",
+      "status": "PASS",
+      "detail": "full 850 want 850 half 221"
+    },
+    {
+      "name": "Light-digits",
+      "status": "PASS",
+      "detail": "全角数字は 0.85 em。半角数字は比例のまま。tnum/pnum/zero は未合成"
+    },
+    {
+      "name": "Light-ccmp",
+      "status": "PASS",
+      "detail": "か＋半濁点 1 / 2 (on/off)"
+    },
+    {
+      "name": "Light-mkmk",
+      "status": "PASS",
+      "detail": "176,153"
+    },
+    {
+      "name": "Light-locl",
+      "status": "PASS",
+      "detail": "compared 78 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "Light-kern-source",
+      "status": "PASS",
+      "detail": "compared 19075 uncompared 230 mismatch 0"
+    },
+    {
+      "name": "Light-vertical-advance",
+      "status": "PASS",
+      "detail": "compared 16742 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "Light-vertical-origin",
+      "status": "PASS",
+      "detail": "compared 199 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "Light-vertical-shape",
+      "status": "PASS",
+      "detail": "compared 25 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "Light-woff2",
+      "status": "PASS",
+      "detail": "206 枚"
+    },
+    {
+      "name": "Medium-required-kanji",
+      "status": "PASS",
+      "detail": "missing 0"
+    },
+    {
+      "name": "Medium-required-non-han",
+      "status": "PASS",
+      "detail": "missing 0"
+    },
+    {
+      "name": "Medium-corpus",
+      "status": "PASS",
+      "detail": "ok"
+    },
+    {
+      "name": "Medium-ink",
+      "status": "PASS",
+      "detail": "empty-or-notdef 0"
+    },
+    {
+      "name": "Medium-glyph-limit",
+      "status": "PASS",
+      "detail": "54540"
+    },
+    {
+      "name": "Medium-uvs",
+      "status": "PASS",
+      "detail": "out 14795 src 14795"
+    },
+    {
+      "name": "Medium-features",
+      "status": "PASS",
+      "detail": "ok"
+    },
+    {
+      "name": "Medium-dropped-features",
+      "status": "PASS",
+      "detail": "ok"
+    },
+    {
+      "name": "Medium-name",
+      "status": "PASS",
+      "detail": "Ritsu Sans UI JP Medium"
+    },
+    {
+      "name": "Medium-copyright",
+      "status": "PASS",
+      "detail": "素材の著作権表記と一致"
+    },
+    {
+      "name": "Medium-enclosing-marks",
+      "status": "PASS",
+      "detail": "GDEF mark class"
+    },
+    {
+      "name": "Medium-font-date",
+      "status": "PASS",
+      "detail": "1970-01-01 UTC"
+    },
+    {
+      "name": "Medium-weight-class",
+      "status": "PASS",
+      "detail": "500"
+    },
+    {
+      "name": "Medium-GSUB-order",
+      "status": "PASS",
+      "detail": "aalt aalt aalt aalt aalt aalt aalt aalt aalt aalt aalt ccmp ccmp ccmp ccmp ccmp ccmp ccmp ccmp ccmp ccmp ccmp dlig dlig dlig dlig dlig dlig dlig dlig dlig dlig dlig hist hist hist hist hist hist hist hist hist hist hist jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp90 jp90 jp90 jp90 jp90 jp90 jp90 jp90 jp90 jp90 jp90 liga liga liga liga liga liga liga liga liga liga liga locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl nlck nlck nlck nlck nlck nlck nlck nlck nlck nlck nlck ruby ruby ruby ruby ruby ruby ruby ruby ruby ruby ruby vert vert vert vert vert vert vert vert vert vert vert vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2"
+    },
+    {
+      "name": "Medium-GPOS-order",
+      "status": "PASS",
+      "detail": "kern mark mark mark mark mark mark mark mark mark mark mark mkmk vert vert vert vert vert vert vert vert vert vert vert vkrn vkrn vkrn vkrn vkrn vkrn vkrn vkrn vkrn vkrn vkrn"
+    },
+    {
+      "name": "Medium-langsys",
+      "status": "PASS",
+      "detail": "ccmp vert を維持"
+    },
+    {
+      "name": "Medium-kana-advance",
+      "status": "PASS",
+      "detail": "palt 199"
+    },
+    {
+      "name": "Medium-palt-advance",
+      "status": "PASS",
+      "detail": "palt 54"
+    },
+    {
+      "name": "Medium-palt-placement",
+      "status": "PASS",
+      "detail": "compared 253 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "Medium-kanji-advance",
+      "status": "PASS",
+      "detail": "1000"
+    },
+    {
+      "name": "Medium-ideographic-space",
+      "status": "PASS",
+      "detail": "full 850 want 850 half 225"
+    },
+    {
+      "name": "Medium-digits",
+      "status": "PASS",
+      "detail": "全角数字は 0.85 em。半角数字は比例のまま。tnum/pnum/zero は未合成"
+    },
+    {
+      "name": "Medium-ccmp",
+      "status": "PASS",
+      "detail": "か＋半濁点 1 / 2 (on/off)"
+    },
+    {
+      "name": "Medium-mkmk",
+      "status": "PASS",
+      "detail": "238,150"
+    },
+    {
+      "name": "Medium-locl",
+      "status": "PASS",
+      "detail": "compared 78 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "Medium-kern-source",
+      "status": "PASS",
+      "detail": "compared 20494 uncompared 227 mismatch 0"
+    },
+    {
+      "name": "Medium-vertical-advance",
+      "status": "PASS",
+      "detail": "compared 16742 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "Medium-vertical-origin",
+      "status": "PASS",
+      "detail": "compared 199 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "Medium-vertical-shape",
+      "status": "PASS",
+      "detail": "compared 25 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "Medium-woff2",
+      "status": "PASS",
+      "detail": "206 枚"
+    },
+    {
+      "name": "Regular-required-kanji",
+      "status": "PASS",
+      "detail": "missing 0"
+    },
+    {
+      "name": "Regular-required-non-han",
+      "status": "PASS",
+      "detail": "missing 0"
+    },
+    {
+      "name": "Regular-corpus",
+      "status": "PASS",
+      "detail": "ok"
+    },
+    {
+      "name": "Regular-ink",
+      "status": "PASS",
+      "detail": "empty-or-notdef 0"
+    },
+    {
+      "name": "Regular-glyph-limit",
+      "status": "PASS",
+      "detail": "54540"
+    },
+    {
+      "name": "Regular-uvs",
+      "status": "PASS",
+      "detail": "out 14795 src 14795"
+    },
+    {
+      "name": "Regular-features",
+      "status": "PASS",
+      "detail": "ok"
+    },
+    {
+      "name": "Regular-dropped-features",
+      "status": "PASS",
+      "detail": "ok"
+    },
+    {
+      "name": "Regular-name",
+      "status": "PASS",
+      "detail": "Ritsu Sans UI JP Regular"
+    },
+    {
+      "name": "Regular-copyright",
+      "status": "PASS",
+      "detail": "素材の著作権表記と一致"
+    },
+    {
+      "name": "Regular-enclosing-marks",
+      "status": "PASS",
+      "detail": "GDEF mark class"
+    },
+    {
+      "name": "Regular-font-date",
+      "status": "PASS",
+      "detail": "1970-01-01 UTC"
+    },
+    {
+      "name": "Regular-weight-class",
+      "status": "PASS",
+      "detail": "400"
+    },
+    {
+      "name": "Regular-GSUB-order",
+      "status": "PASS",
+      "detail": "aalt aalt aalt aalt aalt aalt aalt aalt aalt aalt aalt ccmp ccmp ccmp ccmp ccmp ccmp ccmp ccmp ccmp ccmp ccmp dlig dlig dlig dlig dlig dlig dlig dlig dlig dlig dlig hist hist hist hist hist hist hist hist hist hist hist jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp90 jp90 jp90 jp90 jp90 jp90 jp90 jp90 jp90 jp90 jp90 liga liga liga liga liga liga liga liga liga liga liga locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl nlck nlck nlck nlck nlck nlck nlck nlck nlck nlck nlck ruby ruby ruby ruby ruby ruby ruby ruby ruby ruby ruby vert vert vert vert vert vert vert vert vert vert vert vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2"
+    },
+    {
+      "name": "Regular-GPOS-order",
+      "status": "PASS",
+      "detail": "kern mark mark mark mark mark mark mark mark mark mark mark mkmk vert vert vert vert vert vert vert vert vert vert vert vkrn vkrn vkrn vkrn vkrn vkrn vkrn vkrn vkrn vkrn vkrn"
+    },
+    {
+      "name": "Regular-langsys",
+      "status": "PASS",
+      "detail": "ccmp vert を維持"
+    },
+    {
+      "name": "Regular-kana-advance",
+      "status": "PASS",
+      "detail": "palt 199"
+    },
+    {
+      "name": "Regular-palt-advance",
+      "status": "PASS",
+      "detail": "palt 54"
+    },
+    {
+      "name": "Regular-palt-placement",
+      "status": "PASS",
+      "detail": "compared 253 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "Regular-kanji-advance",
+      "status": "PASS",
+      "detail": "1000"
+    },
+    {
+      "name": "Regular-ideographic-space",
+      "status": "PASS",
+      "detail": "full 850 want 850 half 224"
+    },
+    {
+      "name": "Regular-digits",
+      "status": "PASS",
+      "detail": "全角数字は 0.85 em。半角数字は比例のまま。tnum/pnum/zero は未合成"
+    },
+    {
+      "name": "Regular-ccmp",
+      "status": "PASS",
+      "detail": "か＋半濁点 1 / 2 (on/off)"
+    },
+    {
+      "name": "Regular-mkmk",
+      "status": "PASS",
+      "detail": "207,152"
+    },
+    {
+      "name": "Regular-locl",
+      "status": "PASS",
+      "detail": "compared 78 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "Regular-kern-source",
+      "status": "PASS",
+      "detail": "compared 20498 uncompared 230 mismatch 0"
+    },
+    {
+      "name": "Regular-vertical-advance",
+      "status": "PASS",
+      "detail": "compared 16742 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "Regular-vertical-origin",
+      "status": "PASS",
+      "detail": "compared 199 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "Regular-vertical-shape",
+      "status": "PASS",
+      "detail": "compared 25 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "Regular-woff2",
+      "status": "PASS",
+      "detail": "206 枚"
+    },
+    {
+      "name": "Thin-required-kanji",
+      "status": "PASS",
+      "detail": "missing 0"
+    },
+    {
+      "name": "Thin-required-non-han",
+      "status": "PASS",
+      "detail": "missing 0"
+    },
+    {
+      "name": "Thin-corpus",
+      "status": "PASS",
+      "detail": "ok"
+    },
+    {
+      "name": "Thin-ink",
+      "status": "PASS",
+      "detail": "empty-or-notdef 0"
+    },
+    {
+      "name": "Thin-glyph-limit",
+      "status": "PASS",
+      "detail": "54540"
+    },
+    {
+      "name": "Thin-uvs",
+      "status": "PASS",
+      "detail": "out 14795 src 14795"
+    },
+    {
+      "name": "Thin-features",
+      "status": "PASS",
+      "detail": "ok"
+    },
+    {
+      "name": "Thin-dropped-features",
+      "status": "PASS",
+      "detail": "ok"
+    },
+    {
+      "name": "Thin-name",
+      "status": "PASS",
+      "detail": "Ritsu Sans UI JP Thin"
+    },
+    {
+      "name": "Thin-copyright",
+      "status": "PASS",
+      "detail": "素材の著作権表記と一致"
+    },
+    {
+      "name": "Thin-enclosing-marks",
+      "status": "PASS",
+      "detail": "GDEF mark class"
+    },
+    {
+      "name": "Thin-font-date",
+      "status": "PASS",
+      "detail": "1970-01-01 UTC"
+    },
+    {
+      "name": "Thin-weight-class",
+      "status": "PASS",
+      "detail": "100"
+    },
+    {
+      "name": "Thin-GSUB-order",
+      "status": "PASS",
+      "detail": "aalt aalt aalt aalt aalt aalt aalt aalt aalt aalt aalt ccmp ccmp ccmp ccmp ccmp ccmp ccmp ccmp ccmp ccmp ccmp dlig dlig dlig dlig dlig dlig dlig dlig dlig dlig dlig hist hist hist hist hist hist hist hist hist hist hist jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp78 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp83 jp90 jp90 jp90 jp90 jp90 jp90 jp90 jp90 jp90 jp90 jp90 liga liga liga liga liga liga liga liga liga liga liga locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl locl nlck nlck nlck nlck nlck nlck nlck nlck nlck nlck nlck ruby ruby ruby ruby ruby ruby ruby ruby ruby ruby ruby vert vert vert vert vert vert vert vert vert vert vert vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2 vrt2"
+    },
+    {
+      "name": "Thin-GPOS-order",
+      "status": "PASS",
+      "detail": "kern mark mark mark mark mark mark mark mark mark mark mark mkmk vert vert vert vert vert vert vert vert vert vert vert vkrn vkrn vkrn vkrn vkrn vkrn vkrn vkrn vkrn vkrn vkrn"
+    },
+    {
+      "name": "Thin-langsys",
+      "status": "PASS",
+      "detail": "ccmp vert を維持"
+    },
+    {
+      "name": "Thin-kana-advance",
+      "status": "PASS",
+      "detail": "palt 199"
+    },
+    {
+      "name": "Thin-palt-advance",
+      "status": "PASS",
+      "detail": "palt 54"
+    },
+    {
+      "name": "Thin-palt-placement",
+      "status": "PASS",
+      "detail": "compared 253 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "Thin-kanji-advance",
+      "status": "PASS",
+      "detail": "1000"
+    },
+    {
+      "name": "Thin-ideographic-space",
+      "status": "PASS",
+      "detail": "full 850 want 850 half 220"
+    },
+    {
+      "name": "Thin-digits",
+      "status": "PASS",
+      "detail": "全角数字は 0.85 em。半角数字は比例のまま。tnum/pnum/zero は未合成"
+    },
+    {
+      "name": "Thin-ccmp",
+      "status": "PASS",
+      "detail": "か＋半濁点 1 / 2 (on/off)"
+    },
+    {
+      "name": "Thin-mkmk",
+      "status": "PASS",
+      "detail": "145,155"
+    },
+    {
+      "name": "Thin-locl",
+      "status": "PASS",
+      "detail": "compared 78 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "Thin-kern-source",
+      "status": "PASS",
+      "detail": "compared 18244 uncompared 222 mismatch 0"
+    },
+    {
+      "name": "Thin-vertical-advance",
+      "status": "PASS",
+      "detail": "compared 16742 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "Thin-vertical-origin",
+      "status": "PASS",
+      "detail": "compared 199 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "Thin-vertical-shape",
+      "status": "PASS",
+      "detail": "compared 25 uncompared 0 mismatch 0"
+    },
+    {
+      "name": "Thin-woff2",
+      "status": "PASS",
+      "detail": "206 枚"
+    },
+    {
+      "name": "cmap-equal",
+      "status": "PASS",
+      "detail": "7 faces"
+    },
+    {
+      "name": "web-css",
+      "status": "PASS",
+      "detail": "1442 枚"
+    },
+    {
+      "name": "artifacts",
+      "status": "PASS",
+      "detail": "7 faces"
+    },
+    {
+      "name": "windows",
+      "status": "NOT_RUN",
+      "detail": "この環境から Windows の DirectWrite/GDI を実行していない"
+    },
+    {
+      "name": "android-ios",
+      "status": "NOT_RUN",
+      "detail": "実機がない"
+    },
+    {
+      "name": "visual-approval",
+      "status": "NOT_RUN",
+      "detail": "実機での意匠確認は未了"
+    }
+  ],
+  "faces": [
+    {
+      "style": "Black",
+      "glyphs": 54540,
+      "cmap": 35748,
+      "missing_required_kanji": 0,
+      "missing_required_non_han": 0,
+      "differential_adopted": 16579,
+      "differential_total": 16579,
+      "differential_excluded": 0
+    },
+    {
+      "style": "Bold",
+      "glyphs": 54540,
+      "cmap": 35748,
+      "missing_required_kanji": 0,
+      "missing_required_non_han": 0,
+      "differential_adopted": 16579,
+      "differential_total": 16579,
+      "differential_excluded": 0
+    },
+    {
+      "style": "DemiLight",
+      "glyphs": 54540,
+      "cmap": 35748,
+      "missing_required_kanji": 0,
+      "missing_required_non_han": 0,
+      "differential_adopted": 16579,
+      "differential_total": 16579,
+      "differential_excluded": 0
+    },
+    {
+      "style": "Light",
+      "glyphs": 54540,
+      "cmap": 35748,
+      "missing_required_kanji": 0,
+      "missing_required_non_han": 0,
+      "differential_adopted": 16579,
+      "differential_total": 16579,
+      "differential_excluded": 0
+    },
+    {
+      "style": "Medium",
+      "glyphs": 54540,
+      "cmap": 35748,
+      "missing_required_kanji": 0,
+      "missing_required_non_han": 0,
+      "differential_adopted": 16579,
+      "differential_total": 16579,
+      "differential_excluded": 0
+    },
+    {
+      "style": "Regular",
+      "glyphs": 54540,
+      "cmap": 35748,
+      "missing_required_kanji": 0,
+      "missing_required_non_han": 0,
+      "differential_adopted": 16579,
+      "differential_total": 16579,
+      "differential_excluded": 0
+    },
+    {
+      "style": "Thin",
+      "glyphs": 54540,
+      "cmap": 35748,
+      "missing_required_kanji": 0,
+      "missing_required_non_han": 0,
+      "differential_adopted": 16579,
+      "differential_total": 16579,
+      "differential_excluded": 0
+    }
+  ],
+  "directory": "dist"
+}

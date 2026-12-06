@@ -107,4 +107,4 @@ Windows 11 の DirectWrite、GDI、Chromium での確認は公開条件である
 
 ## 9. 未了
 
-Windows、Android、iOS の実機確認。旧仕様原本は未取得で、取得できたときは差異を照合する。
+Windows の実機確認は一部実施。ウェイト選択と Web の組版差は [Windows 実機の記録](evidence/windows-2026-12-06/readme.md) を参照。Android、iOS の実機確認は未実施。旧仕様原本は未取得で、取得できたときは差異を照合する。

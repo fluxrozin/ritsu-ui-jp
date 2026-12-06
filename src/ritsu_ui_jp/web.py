@@ -8,15 +8,15 @@ import logging
 import multiprocessing
 import os
 import re
-import shutil
 from concurrent.futures import ProcessPoolExecutor
 from io import BytesIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from fontTools.subset import Options, Subsetter
 from fontTools.ttLib import TTFont
 
-from ritsu_ui_jp.config import BUILD, DATA, FONT_TIMESTAMP
+from ritsu_ui_jp.config import DATA, FONT_TIMESTAMP
 
 # data/web-slices.txt の行数。Google Fonts の japanese_default と同じ 120 枚。
 PRIORITY_SLICES = 120
@@ -169,12 +169,10 @@ def publish_style_web(ttf_path: Path, out_dir: Path, workers: int | None = None)
     finally:
         if worker_count != 1:
             pool.shutdown(wait=True, cancel_futures=True)
-    tmp = BUILD / "tmp" / f"web-{style}"
-    if tmp.exists():
-        shutil.rmtree(tmp)
-    tmp.mkdir(parents=True)
     records = []
-    try:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=out_dir, prefix=f".web-{style}-") as scratch:
+        tmp = Path(scratch)
         for (index, unicodes), blob in zip(assigned, blobs, strict=True):
             _expect_cmap(blob, unicodes, style, index)
             name = f"RitsuSansUIJP-{style}.{index}.woff2"
@@ -198,8 +196,6 @@ def publish_style_web(ttf_path: Path, out_dir: Path, workers: int | None = None)
             dest = web / record["name"]
             source.replace(dest)
             record["file"] = str(dest)
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
     legacy = out_dir / f"RitsuSansUIJP-{style}.woff2"
     if legacy.is_file():
         legacy.unlink()

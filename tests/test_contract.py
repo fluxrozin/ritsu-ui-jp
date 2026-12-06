@@ -327,6 +327,7 @@ def test_candidate_license_names_source_han_and_symbols():
     assert "Name 'Source'" in license_body(recipe)
     assert "notofonts/symbols" in _copyright_for(recipe)
     for name in (
+        "glow-sans-v0.93-OFL.txt",
         "mplusu-OFL.txt",
         "notosans-OFL.txt",
         "notosanscanadianaboriginal-OFL.txt",

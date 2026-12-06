@@ -1,0 +1,224 @@
+{
+  "version": "1.1.0",
+  "profile": "Universal",
+  "raw_counts": {
+    "PASS": 434,
+    "SKIP": 264,
+    "WARN": 77,
+    "INFO": 25,
+    "FAIL": 17
+  },
+  "effective_counts": {
+    "PASS": 444,
+    "SKIP": 264,
+    "WARN": 84,
+    "INFO": 25
+  },
+  "resolved": [
+    {
+      "check": [
+        [
+          "<Section: Universal Profile Checks>",
+          "<FontBakeryCheck:fontbakery_version>"
+        ],
+        "RitsuSansUIJP-Medium.ttf"
+      ],
+      "original": "FAIL",
+      "code": "connection-error",
+      "rerun": "PASS"
+    },
+    {
+      "check": [
+        [
+          "<Section: Universal Profile Checks>",
+          "<FontBakeryCheck:fontbakery_version>"
+        ],
+        "RitsuSansUIJP-Regular.ttf"
+      ],
+      "original": "FAIL",
+      "code": "connection-error",
+      "rerun": "PASS"
+    },
+    {
+      "check": [
+        [
+          "<Section: Universal Profile Checks>",
+          "<FontBakeryCheck:fontbakery_version>"
+        ],
+        "RitsuSansUIJP-Thin.ttf"
+      ],
+      "original": "FAIL",
+      "code": "connection-error",
+      "rerun": "PASS"
+    },
+    {
+      "check": [
+        [
+          "<Section: Universal Profile Checks>",
+          "<FontBakeryCheck:smart_dropout>"
+        ],
+        "RitsuSansUIJP-Black.ttf"
+      ],
+      "original": "FAIL",
+      "code": "lacks-smart-dropout",
+      "rerun": "WARN"
+    },
+    {
+      "check": [
+        [
+          "<Section: Universal Profile Checks>",
+          "<FontBakeryCheck:smart_dropout>"
+        ],
+        "RitsuSansUIJP-Bold.ttf"
+      ],
+      "original": "FAIL",
+      "code": "lacks-smart-dropout",
+      "rerun": "WARN"
+    },
+    {
+      "check": [
+        [
+          "<Section: Universal Profile Checks>",
+          "<FontBakeryCheck:smart_dropout>"
+        ],
+        "RitsuSansUIJP-DemiLight.ttf"
+      ],
+      "original": "FAIL",
+      "code": "lacks-smart-dropout",
+      "rerun": "WARN"
+    },
+    {
+      "check": [
+        [
+          "<Section: Universal Profile Checks>",
+          "<FontBakeryCheck:smart_dropout>"
+        ],
+        "RitsuSansUIJP-Light.ttf"
+      ],
+      "original": "FAIL",
+      "code": "lacks-smart-dropout",
+      "rerun": "WARN"
+    },
+    {
+      "check": [
+        [
+          "<Section: Universal Profile Checks>",
+          "<FontBakeryCheck:smart_dropout>"
+        ],
+        "RitsuSansUIJP-Medium.ttf"
+      ],
+      "original": "FAIL",
+      "code": "lacks-smart-dropout",
+      "rerun": "WARN"
+    },
+    {
+      "check": [
+        [
+          "<Section: Universal Profile Checks>",
+          "<FontBakeryCheck:smart_dropout>"
+        ],
+        "RitsuSansUIJP-Regular.ttf"
+      ],
+      "original": "FAIL",
+      "code": "lacks-smart-dropout",
+      "rerun": "WARN"
+    },
+    {
+      "check": [
+        [
+          "<Section: Universal Profile Checks>",
+          "<FontBakeryCheck:smart_dropout>"
+        ],
+        "RitsuSansUIJP-Thin.ttf"
+      ],
+      "original": "FAIL",
+      "code": "lacks-smart-dropout",
+      "rerun": "WARN"
+    },
+    {
+      "check": [
+        [
+          "<Section: Universal Profile Checks>",
+          "<FontBakeryCheck:ttx_roundtrip>"
+        ],
+        "RitsuSansUIJP-Black.ttf"
+      ],
+      "original": "FAIL",
+      "code": "head-timestamp",
+      "rerun": "PASS"
+    },
+    {
+      "check": [
+        [
+          "<Section: Universal Profile Checks>",
+          "<FontBakeryCheck:ttx_roundtrip>"
+        ],
+        "RitsuSansUIJP-Bold.ttf"
+      ],
+      "original": "FAIL",
+      "code": "head-timestamp",
+      "rerun": "PASS"
+    },
+    {
+      "check": [
+        [
+          "<Section: Universal Profile Checks>",
+          "<FontBakeryCheck:ttx_roundtrip>"
+        ],
+        "RitsuSansUIJP-Medium.ttf"
+      ],
+      "original": "FAIL",
+      "code": "head-timestamp",
+      "rerun": "PASS"
+    },
+    {
+      "check": [
+        [
+          "<Section: Universal Profile Checks>",
+          "<FontBakeryCheck:ttx_roundtrip>"
+        ],
+        "RitsuSansUIJP-DemiLight.ttf"
+      ],
+      "original": "FAIL",
+      "code": "head-timestamp",
+      "rerun": "PASS"
+    },
+    {
+      "check": [
+        [
+          "<Section: Universal Profile Checks>",
+          "<FontBakeryCheck:ttx_roundtrip>"
+        ],
+        "RitsuSansUIJP-Light.ttf"
+      ],
+      "original": "FAIL",
+      "code": "head-timestamp",
+      "rerun": "PASS"
+    },
+    {
+      "check": [
+        [
+          "<Section: Universal Profile Checks>",
+          "<FontBakeryCheck:ttx_roundtrip>"
+        ],
+        "RitsuSansUIJP-Regular.ttf"
+      ],
+      "original": "FAIL",
+      "code": "head-timestamp",
+      "rerun": "PASS"
+    },
+    {
+      "check": [
+        [
+          "<Section: Universal Profile Checks>",
+          "<FontBakeryCheck:ttx_roundtrip>"
+        ],
+        "RitsuSansUIJP-Thin.ttf"
+      ],
+      "original": "FAIL",
+      "code": "head-timestamp",
+      "rerun": "PASS"
+    }
+  ],
+  "unresolved": []
+}

@@ -15,7 +15,7 @@ from fontTools.pens.boundsPen import BoundsPen
 from fontTools.ttLib import TTFont
 
 from ritsu_ui_jp.build import _copyright_for, _corpus_codes, _master_name, kanji_stem, range_codes
-from ritsu_ui_jp.config import BUILD, FONT_TIMESTAMP, SOURCES, dist_dir, load_recipe, weight_specs
+from ritsu_ui_jp.config import BUILD, FONT_TIMESTAMP, SOURCES, build_report_path, dist_dir, load_recipe, weight_specs
 from ritsu_ui_jp.layout import extract_kern_pairs, glyph_unicodes, keep_named_pairs, map_pairs_by_unicode
 from ritsu_ui_jp.sets import differential_han, han_set, official_kanji, required_kanji
 from ritsu_ui_jp.web import assign_slices, parse_css, parse_slice_name
@@ -733,8 +733,9 @@ def _count_check(name: str, counts: dict, samples: list[str]) -> dict:
 
 
 def _artifact_check(paths: list[Path], report: dict | None = None) -> dict:
+    dist = paths[0].parent
     if report is None:
-        report_path = BUILD / "build.json"
+        report_path = build_report_path(dist)
         if not report_path.is_file():
             return _check("artifacts", "FAIL", "build.json がありません")
         report = json.loads(report_path.read_text(encoding="utf-8"))
@@ -759,7 +760,6 @@ def _artifact_check(paths: list[Path], report: dict | None = None) -> dict:
         for index, slice_path in disk.items():
             if _file_sha256(slice_path) != listed[index].get("sha256"):
                 bad.append(f"{style}.{index}")
-    dist = paths[0].parent
     if _file_sha256(dist / "web" / "RitsuSansUIJP.css") != report.get("web_css_sha256"):
         bad.append("css")
     if _file_sha256(dist / "web" / "index.json") != report.get("web_index_sha256"):
