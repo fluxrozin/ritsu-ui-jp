@@ -12,7 +12,7 @@ from fontTools.otlLib.builder import buildLookup, buildSingleSubstSubtable
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import OverlapMode, instantiateVariableFont
 
-from ritsu_ui_jp.config import BUILD, ROOT, SOURCES, dist_dir, load_lock, load_recipe, weight_specs
+from ritsu_ui_jp.config import BUILD, FONT_TIMESTAMP, ROOT, SOURCES, dist_dir, load_lock, load_recipe, weight_specs
 from ritsu_ui_jp.web import finalize_web, public_slices, publish_style_web
 from ritsu_ui_jp.convert import draw_glyph, measure_width, otf_to_ttf, shift_glyph
 from ritsu_ui_jp.layout import (
@@ -236,6 +236,7 @@ def build_face(recipe: dict, plan: dict, spec: dict, out_dir: Path) -> dict:
     _add_missing_symbols(base, symbols, recipe)
     _import_mkmk_marks(base, marks, float(recipe["curves"]["max_error"]))
     mkmk = copy_mapped_feature(marks, base, "mkmk", "GPOS")
+    _classify_enclosing_marks(base)
     print(f"  mkmk lookup {mkmk}", flush=True)
     _rebuild_kern_palt(base, donor, replaced)
     dropped = []
@@ -883,13 +884,18 @@ def _glyph_name(code: int) -> str:
 
 
 def _stamp(font) -> None:
-    font["head"].created = 0
-    font["head"].modified = 0
+    font["head"].created = FONT_TIMESTAMP
+    font["head"].modified = FONT_TIMESTAMP
     font["head"].checkSumAdjustment = 0
     if "post" in font:
         font["post"].isFixedPitch = 0
     if "DSIG" in font:
         del font["DSIG"]
+
+
+def _classify_enclosing_marks(font: TTFont) -> None:
+    names = [name for code, name in _cmap(font).items() if unicodedata.category(chr(code)) == "Me"]
+    classify_new_glyphs(font, names, glyph_class=3)
 
 
 def _copyright_for(_recipe: dict) -> str:
@@ -898,6 +904,7 @@ def _copyright_for(_recipe: dict) -> str:
             "Copyright 2014-2025 Adobe (http://www.adobe.com/).",
             "Copyright 2021 Project Welai (https://github.com/welai/glow-sans).",
             "Copyright 2021 The M+ FONTS Project Authors (https://github.com/coz-m/MPLUS_FONTS).",
+            "Copyright 2025 The M+ FONTS Project Authors (https://github.com/coz-m/MPLUS_FONTS).",
             "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic).",
             "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/canadian-aboriginal).",
             "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/thai).",
@@ -916,7 +923,10 @@ def license_header(recipe: dict) -> str:
 
 def license_body(_recipe: dict) -> str:
     """採用した主素材のライセンス原文。"""
-    path = SOURCES / "licenses/source-han-sans-LICENSE.txt"
+    rel = "licenses/source-han-sans-LICENSE.txt"
+    path = SOURCES / rel
+    digest = next(item["sha256"] for item in load_lock()["file"] if item["path"] == rel)
+    _require_sha256(path, digest)
     return path.read_text(encoding="utf-8")
 
 

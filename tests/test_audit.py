@@ -34,6 +34,7 @@ def test_missing_validation_adds_no_check_rows(tmp_path: Path):
     assert "zh-Hans" in _section(page, "locl")
     assert "\u553e" in _section(page, "locl")
     assert "か\u3099" in _section(page, "marks")
+    assert "葛\U000E0100" in _section(page, "coverage")
     assert "0.85 em" in _section(page, "advance")
     assert "tnum" in _section(page, "digits")
     assert "縦書き" in _section(page, "vert")
@@ -51,11 +52,9 @@ def test_checks_stay_with_validation_record(tmp_path: Path):
     checks.append({"name": "Regular-ccmp", "status": "FAIL", "detail": "2"})
     checks.append({"name": "windows", "status": "NOT_RUN", "detail": "実機が無い"})
     checks.append({"name": "mystery", "status": "NA", "detail": "残す"})
-    page = audit_html(
-        report=_report(checks, [{"style": "Regular", "glyphs": 10, "cmap": 10}]),
-        directory=tmp_path,
-    )
-    assert "PASS 64　FAIL 1　NOT_RUN 1　NA 1" in page
+    report = _report(checks, [{"style": "Regular", "glyphs": 10, "cmap": 10}])
+    page = audit_html(report=report, directory=tmp_path)
+    assert f"PASS {report['counts']['PASS']}　FAIL 1　NOT_RUN 1　NA 1" in page
     assert 'class="verdict fail"' in page
     assert "<li>FAIL Regular-ccmp: 2</li>" in page
     marks = _section(page, "marks")
@@ -78,6 +77,16 @@ def test_checks_stay_with_validation_record(tmp_path: Path):
     family = _section(page, "family")
     assert "Regular" in family
     assert ">10<" in family
+
+
+def test_audit_loads_fonts_from_validated_directory(tmp_path: Path):
+    font = tmp_path / "RitsuSansUIJP-Regular.woff2"
+    font.touch()
+    report = _report([])
+    report["directory"] = str(tmp_path)
+    page = audit_html(report=report)
+    assert font.name in page
+    assert "WOFF2 が無い" not in page
 
 
 def test_write_audit_writes_html():

@@ -14,11 +14,11 @@ from ritsu_ui_jp.web import render_css
 
 # 節の id、見出し、検査名の末尾。末尾は長いものから照合する。
 SECTIONS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
-    ("family", "ファミリー", ("weights", "cmap-equal", "web-css", "artifacts", "fonts")),
+    ("family", "ファミリー", ("weights", "cmap-equal", "web-css", "artifacts", "fonts", "font-date")),
     (
         "coverage",
         "収録",
-        ("required-kanji", "required-non-han", "corpus", "ink", "glyph-limit", "uvs", "name"),
+        ("required-kanji", "required-non-han", "corpus", "ink", "glyph-limit", "uvs", "name", "copyright"),
     ),
     (
         "features",
@@ -31,7 +31,7 @@ SECTIONS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
         ("kana-advance", "palt-advance", "palt-placement", "kanji-advance", "ideographic-space"),
     ),
     ("digits", "数字", ("digits",)),
-    ("marks", "結合", ("ccmp", "mkmk")),
+    ("marks", "結合", ("ccmp", "mkmk", "enclosing-marks")),
     ("locl", "地域", ("locl",)),
     ("kern", "カーニング", ("kern-source",)),
     ("vert", "縦書き", ("vertical-advance", "vertical-origin", "vertical-shape")),
@@ -110,7 +110,8 @@ def audit_html(
     directory: Path | None = None,
 ) -> str:
     recipe = recipe or load_recipe()
-    directory = directory or dist_dir()
+    reported_dir = report.get("directory") if isinstance(report, dict) else None
+    directory = directory or (Path(reported_dir) if reported_dir else dist_dir())
     family = str(recipe["names"]["family_en"])
     faces = _faces(directory, recipe)
     usable = [face for face in faces if face.get("woff")]
@@ -309,7 +310,12 @@ def _digit_visual(_faces: list[dict], _recipe: dict) -> str:
 
 def _mark_visual(_faces: list[dict], _recipe: dict) -> str:
     voiced = "がぎぐげごぱぴぷぺぽ"
-    text = f"NFC　{voiced}\nNFD　{unicodedata.normalize('NFD', voiced)}\n重ね　か\u3099　e\u0301\u0323　e\u031b\u031b"
+    text = f"NFC　{voiced}\nNFD　{unicodedata.normalize('NFD', voiced)}\nccmp　か\u309a\nmkmk　e\u031b\u031b\n重ね　e\u0301\u0323"
+    return f'<div class="card"><div class="sample large">{_e(text)}</div></div>'
+
+
+def _coverage_visual(_faces: list[dict], _recipe: dict) -> str:
+    text = "既定　葛\nU+E0100　葛\U000E0100\nU+E0101　葛\U000E0101"
     return f'<div class="card"><div class="sample large">{_e(text)}</div></div>'
 
 
@@ -322,7 +328,7 @@ def _locl_visual(_faces: list[dict], _recipe: dict) -> str:
 
 
 def _kern_visual(_faces: list[dict], _recipe: dict) -> str:
-    text = "すヘ　アノ　クム　えへ　こっ　って\nア、す、ク。\nTo Ya AV\n/A"
+    text = 'すヘ　アノ　クム　えへ　こっ　って\nア、す、ク。\nTo Ya AV\n/A\n切片をまたぐ組　"À　"Д'
     return (
         '<div class="pair">'
         f'<div class="card"><p class="label">kern あり</p><p class="sample large">{_e(text)}</p></div>'
@@ -379,6 +385,7 @@ def _leading_visual(_faces: list[dict], _recipe: dict) -> str:
 
 
 _VISUAL = {
+    "coverage": _coverage_visual,
     "advance": _advance_visual,
     "digits": _digit_visual,
     "marks": _mark_visual,
@@ -391,7 +398,8 @@ _VISUAL = {
 _NOTES = {
     "advance": '<p class="note">赤線は 1 em。下は 0.85 em。半角英数字は比例なので線に乗らない。数値は上の検査行。</p>',
     "digits": '<p class="note">tnum、pnum、zero は入れていない。CSS で指定しても、その機能はフォントに無い。</p>',
-    "marks": '<p class="note">か に結合用濁点を足すと 1 グリフになる。e に同じ角を二つ重ねると、mkmk で位置が変わる。数値は上の検査行。</p>',
+    "marks": '<p class="note">TTF では、か＋結合用半濁点は ccmp の有効時に 1 グリフ、無効時に 2 グリフになる。'
+    'e に同じ角を二つ重ねると mkmk で位置が変わる。Web では e と角が別の切片に入るため、この欄で重なりを確認する。</p>',
     "locl": '<p class="note">同じ符号を、言語だけ変えて組む。文書は lang=ja なので、指定なしは lang=und。</p>',
     "kern": '<p class="note">左が kern あり、右がなし。数値は上の検査行。</p>',
     "vert": '<p class="note">縦書きでは約物と長音が代替グリフになる。vpal は焼いていない。数値は上の検査行。</p>',

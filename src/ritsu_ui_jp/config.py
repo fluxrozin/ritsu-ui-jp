@@ -12,6 +12,9 @@ BUILD = ROOT / "build"
 DATA = ROOT / "data"
 AUDIT = ROOT / "audit"
 
+# 1970-01-01 UTC を OpenType の 1904 年起点で表す。
+FONT_TIMESTAMP = 2082844800
+
 RECIPE_PATH = CONFIG / "recipe.toml"
 LOCK_PATH = CONFIG / "sources.lock.toml"
 

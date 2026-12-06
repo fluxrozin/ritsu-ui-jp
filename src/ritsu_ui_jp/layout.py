@@ -379,14 +379,14 @@ def fit_vertical_metrics(font) -> dict[str, int]:
     }
 
 
-def classify_new_glyphs(font, names: list[str]) -> None:
+def classify_new_glyphs(font, names: list[str], glyph_class: int = 1) -> None:
     if "GDEF" not in font:
         return
     class_def = font["GDEF"].table.GlyphClassDef
     if class_def is None:
         return
     for name in names:
-        class_def.classDefs[name] = 1
+        class_def.classDefs[name] = glyph_class
 
 
 def install_localized_feature(font, script_tag: str, lang_tag: str, tag: str, lookups) -> int:

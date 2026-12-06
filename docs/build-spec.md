@@ -4,7 +4,7 @@
 
 ## 1. 構成
 
-- WSL2 Ubuntu 上の Linux、Python 3.14、uv。依存は fontTools、uharfbuzz、freetype-py、Brotli、skia-pathops、pytest。OTS と FontBakery は未導入で、`validate` は実行しない。Windows は描画の確認環境であり、この環境からは実行しない。
+- WSL2 Ubuntu 上の Linux、Python 3.14、uv。依存は fontTools、uharfbuzz、freetype-py、Brotli、skia-pathops、pytest。OTS と FontBakery は専用環境で別に実行する。Windows は描画の確認環境。
 - `configs/sources.lock.toml`：配布 URL、版、SHA-256。ハッシュが違うファイルは使わない。取得物は暗黙に更新しない。
 - `configs/recipe.toml` が生成設定。未知の処理の種類はビルドを止める。
 - 生成ツール、テスト、このリポジトリで書いた設定と文書は MIT。本文は `LICENSE`。フォント生成物は SIL OFL 1.1。`data/web-slices.txt` は Apache-2.0。
@@ -22,7 +22,7 @@
 4. JAN 以外の `locl` と行き先グリフを、同じウェイトの源ノ角ゴシック日本語版から写す。この追加は手順 3 の停止のあとで、最終グリフ数は `validate` が 65,535 以下かを見る。
 5. cmap に無い記号を、レシピの記号素材の順に、63,000 グリフまで足す。
 6. M PLUS U から `mkmk` を写す。カーニングは仮名が絡む組だけヒカリ角ゴにし、ほかは源ノ角ゴシックを残す。`palt` `halt` `vpal` `vhal` `hwid` `fwid` `pwid` を外す。
-7. 名前、ウェイト、行箱を設定し、一時ファイルへ書く。TTF を読み戻せたら公開先へ移し、同じ TTF から Web 用 WOFF2 を unicode-range で割る。CSS を書けたら、その面の一枚 WOFF2 は残さない。
+7. 名前、ウェイト、行箱を設定し、一時ファイルへ書く。フォント内の作成・更新時刻は TTF と WOFF2 ともに 1970-01-01 UTC に固定する。TTF を読み戻せたら出力先へ移し、同じ TTF から Web 用 WOFF2 を unicode-range で割る。CSS を書けたら、その面の一枚 WOFF2 は残さない。
 
 素材に無い仮名199字、未対応の処理、必須漢字が上限に収まらない場合は失敗とする。200 と 800 は作らない。GID が素材間で同じとは仮定しない。
 
@@ -39,23 +39,24 @@
 | UVS                  | 源ノ角ゴシック JP の UVS と一致                                                                                                                                  |
 | 機能                 | `kern` `ccmp` `mark` `locl` `mkmk` があり、外すと決めた機能が残っていない                                                                                        |
 | 名前                 | 英語の組版ファミリー名に Ritsu Sans UI JP があり、name ID 1 に Noto が無い                                                                                       |
+| 著作権・結合記号     | name ID 0 は素材の表記と一致。囲み結合記号は送りを保ち、GDEF の mark class に入る                                                                                     |
 | 送り                 | 漢字は 1 em。仮名と palt 対象は、その素材を HarfBuzz で `palt` を組んだ advance と placement。全角空白と全角数字はレシピの値。半角数字は源ノ角ゴシック JP のまま |
 | ウェイト番号         | `usWeightClass` がレシピの番号と一致                                                                                                                             |
 | テーブル順           | GSUB と GPOS の script、言語、feature がタグ順。地域別言語に `ccmp` と `vert` が残る                                                                             |
 | 地域別字形           | 出力 cmap にある地域別 `locl` の行き先が、日本語版の置換と一致                                                                                                   |
 | カーニング           | 仮名が絡まない組は源ノ角ゴシックのグリフ名と値。仮名が絡む組はヒカリ角ゴ。`/A`、`Б…`、`すヘ` は組版の調整値でも比べる                                            |
 | 縦書き               | 共有グリフの縦送りが源ノ角ゴシック JP と一致。仮名の縦原点も一致。`ja`、`zh-Hans`、`zh-Hant`、`zh-HK`、`ko` の縦組版が素材と一致                                 |
-| 組版                 | `か` と結合用濁点は 1 グリフ。`mkmk` のオンとオフで位置が変わる                                                                                                  |
-| Web                  | 切片の cmap は重ならず、和と各符号の送りが TTF と一致する。CSS の unicode-range と `font-weight` が切片と一致する                                                |
+| 組版                 | `か` と結合用半濁点は `ccmp` 有効時に 1 グリフ、無効時に 2 グリフ。`mkmk` のオンとオフで位置が変わる                                                            |
+| Web                  | 切片の cmap・UVS の和と各符号の送りが TTF と一致する。仮名の切片でも `ccmp` が働き、CSS の unicode-range と `font-weight` は切片と一致する                         |
 | ウェイト間           | cmap が一致                                                                                                                                                      |
 | ウェイト             | レシピの公開面が過不足なくある                                                                                                                                   |
 | 生成物               | ディスク上の TTF、Web 切片、CSS、`index.json` の SHA-256 が、直前の `build.json` と一致                                                                          |
 
-`validate` は FAIL があると終了コード 1 で戻る。実行しないものは不合格にしない。`windows`、`android-ios`、`visual-approval` は NOT_RUN として残す。OTS と FontBakery は未実施であり、公開条件からは外していない。
+`validate` は FAIL があると終了コード 1 で戻る。`windows`、`android-ios`、`visual-approval` は NOT_RUN として残す。OTS と FontBakery の結果は外部検査の記録で確認する。
 
-`audit` は `build/validation.json` を読み、`audit/index.html` に検査行と、送り、数字、結合、地域、カーニング、縦書き、ウェイトの組版を書く。行間の節は合否を出さない。TTF を測り直さない。JSON が無いときはその旨を書き、検査行を作らない。PNG は書かない。OTS、FontBakery、repro の合否はこのページに書かない。
+`audit` は `build/validation.json` を読み、検査対象ディレクトリ内の切片を使った組版と検査行を `audit/index.html` に書く。行間の節は合否を出さない。TTF を測り直さない。JSON が無いときはその旨を書き、検査行を作らない。PNG は書かない。OTS、FontBakery、repro の合否はこのページに書かない。
 
-`repro` は `build/repro-a` と `build/repro-b` で 2 回ビルドし、TTF、Web 切片、CSS、`index.json` の SHA-256 を比べる。一致しないときは失敗。2026-12-02 の記録は `configs/repro-2026-12-02.md`。`package` は同じ出力先に OFL と `SHA256SUMS` を書く。
+`repro` は `build/repro-a` と `build/repro-b` で 2 回ビルドし、TTF、Web 切片、CSS、`index.json` の SHA-256 を比べる。一致しないときは失敗。2026-12-02 の記録は `configs/repro-2026-12-02.md`。`package` は内部検査を通った TTF とインデックス記載の WOFF2、CSS、インデックス、配布用 README、ライセンス、`SHA256SUMS` を `build/RitsuSansUIJP-candidate.zip` にまとめる。
 
 期待する送りは、生成時の割当表ではなく、固定した素材を HarfBuzz で組んだ `palt` の advance と placement から計算する。テストの期待値を、不具合に合わせて書き換えない。ビルド開始時に、開く素材をロックのハッシュ、またはヒカリ角ゴの ZIP の中身と照合する。
 
@@ -63,7 +64,32 @@
 
 送り、素材パス、処理の種類は `configs/recipe.toml` にある。処理の種類を未知の値にするとビルドは止まる。
 
-公開前に残るのは、Windows を含む実機、OTS、FontBakery。`repro` は 2026-12-02 に記録した。明示のない公開と Git 操作はしない。
+### 外部検査
+
+OTS 9.2.0 は全 TTF・全 WOFF2、FontBakery 1.1.0 の Universal プロファイルは全 TTF に実行する。デスクトップ用 TTF の上限は 20 MiB とし、Web にこの上限を適用しない。TrueType 命令を入れない製品仕様に従い、`smart_dropout` の `lacks-smart-dropout` は警告として記録する。FontBakery のネットワーク検査も実行し、未解決 FAIL・ERROR の有無を JSON で確認する。
+
+```bash
+uv venv --python 3.12 build/external/fontbakery
+uv pip install --python build/external/fontbakery/bin/python fontbakery==1.1.0 opentype-sanitizer==9.2.0
+build/external/fontbakery/bin/python - <<'PY'
+from pathlib import Path
+import ots
+
+dist = Path("dist")
+fonts = sorted(dist.glob("RitsuSansUIJP-*.ttf"))
+web_fonts = sorted((dist / "web").glob("RitsuSansUIJP-*.woff2"))
+if not fonts or not web_fonts:
+    raise SystemExit("検査対象の TTF または WOFF2 がありません")
+for path in fonts + web_fonts:
+    print(path, flush=True)
+    ots.sanitize(str(path), "/dev/null", check=True)
+PY
+build/external/fontbakery/bin/fontbakery check-universal \
+  --configuration configs/fontbakery-ttf.toml \
+  --json build/external/fontbakery.json dist/RitsuSansUIJP-*.ttf
+```
+
+同じ試作の `audit` を使い、Windows の Chromium で、切片をまたぐ結合・カーニングと日本語異体字の表示を確認する。明示のない公開と Git 操作はしない。
 
 ## 5. 先行技術
 

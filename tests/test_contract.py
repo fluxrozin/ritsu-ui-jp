@@ -587,3 +587,46 @@ def test_glow_member_matches_locked_zip():
     path = SOURCES / "upstream/glow/j-condensed/GlowSansJ-Condensed-Book.otf"
     lock = {item["path"]: item["sha256"] for item in load_lock()["file"]}
     assert _verify_zip_member(path, lock)
+
+
+def test_ccmp_probe_requires_opentype_substitution():
+    from pathlib import Path
+
+    from ritsu_ui_jp.validate import _ccmp_check
+
+    source = Path("sources/upstream/source-han/jp/SourceHanSansJP-Regular.otf")
+    assert _ccmp_check(source, "Regular")["status"] == "PASS"
+
+
+def test_enclosing_marks_have_gdef_mark_class_and_keep_their_advances():
+    from ritsu_ui_jp.build import _classify_enclosing_marks
+
+    with TTFont("sources/upstream/source-han/jp/SourceHanSansJP-Regular.otf") as font:
+        cmap = font.getBestCmap()
+        marks = [cmap[code] for code in (0x20DD, 0x20DE)]
+        metrics = {name: font["hmtx"][name] for name in marks}
+        _classify_enclosing_marks(font)
+        classes = font["GDEF"].table.GlyphClassDef.classDefs
+        assert [classes[name] for name in marks] == [3, 3]
+        assert {name: font["hmtx"][name] for name in marks} == metrics
+        assert classes.get(cmap[ord("A")], 0) != 3
+
+
+def test_copyright_preserves_mplus_license_and_binary_notices():
+    from ritsu_ui_jp.build import _copyright_for
+
+    recipe = load_recipe()
+    with TTFont("sources/" + recipe["sources"]["marks"]) as font:
+        assert font["name"].getDebugName(0) in _copyright_for(recipe)
+    with open("sources/licenses/mplusu-OFL.txt", encoding="utf-8") as source:
+        assert source.readline().strip() in _copyright_for(recipe)
+
+
+def test_font_stamp_uses_a_fixed_valid_opentype_date():
+    from fontTools.misc.timeTools import timestampSinceEpoch
+
+    from ritsu_ui_jp.build import _stamp
+
+    with TTFont("sources/upstream/source-han/jp/SourceHanSansJP-Regular.otf") as font:
+        _stamp(font)
+        assert font["head"].created == font["head"].modified == timestampSinceEpoch(0)

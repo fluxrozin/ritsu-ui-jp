@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import unicodedata
+from collections import defaultdict
+from io import BytesIO
 from pathlib import Path
 
 import freetype
@@ -11,13 +14,13 @@ import uharfbuzz as hb
 from fontTools.pens.boundsPen import BoundsPen
 from fontTools.ttLib import TTFont
 
-from ritsu_ui_jp.build import _corpus_codes, _master_name, kanji_stem, range_codes
-from ritsu_ui_jp.config import BUILD, SOURCES, dist_dir, load_recipe, weight_specs
+from ritsu_ui_jp.build import _copyright_for, _corpus_codes, _master_name, kanji_stem, range_codes
+from ritsu_ui_jp.config import BUILD, FONT_TIMESTAMP, SOURCES, dist_dir, load_recipe, weight_specs
 from ritsu_ui_jp.layout import extract_kern_pairs, glyph_unicodes, keep_named_pairs, map_pairs_by_unicode
 from ritsu_ui_jp.sets import differential_han, han_set, official_kanji, required_kanji
 from ritsu_ui_jp.web import assign_slices, parse_css, parse_slice_name
 
-def validate(dist: Path | None = None, recipe: dict | None = None) -> dict:
+def validate(dist: Path | None = None, recipe: dict | None = None, build_report: dict | None = None) -> dict:
     recipe = recipe or load_recipe()
     dist = dist or dist_dir()
     coverage = recipe["coverage"]
@@ -36,7 +39,6 @@ def validate(dist: Path | None = None, recipe: dict | None = None) -> dict:
     checks.append(_weight_check(paths, recipe))
     if not paths:
         checks.append(_check("fonts", "FAIL", "TTF がありません"))
-        return _finish(checks, faces)
     cmaps = []
     for path in paths:
         font = TTFont(path)
@@ -49,16 +51,18 @@ def validate(dist: Path | None = None, recipe: dict | None = None) -> dict:
         faces.append(summary)
         checks.append(_woff_check(path, font, style))
         font.close()
-    if len({tuple(sorted(item)) for item in cmaps}) == 1:
+    if paths and len({tuple(sorted(item)) for item in cmaps}) == 1:
         checks.append(_check("cmap-equal", "PASS", f"{len(cmaps)} faces"))
     else:
         checks.append(_check("cmap-equal", "FAIL", "ウェイト間で cmap が違います"))
-    checks.append(_web_css_check(dist, paths))
-    checks.append(_artifact_check(paths))
+    if paths:
+        checks.append(_web_css_check(dist, paths))
+        checks.append(_artifact_check(paths, build_report))
     checks.append(_check("windows", "NOT_RUN", "この環境から Windows の DirectWrite/GDI を実行していない"))
     checks.append(_check("android-ios", "NOT_RUN", "実機がない"))
     checks.append(_check("visual-approval", "NOT_RUN", "実機での意匠確認は未了"))
     report = _finish(checks, faces)
+    report["directory"] = str(dist.resolve())
     BUILD.mkdir(parents=True, exist_ok=True)
     (BUILD / "validation.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
@@ -135,7 +139,28 @@ def _face_checks(path, font, cmap, required, non_han, diff, source_uvs, recipe) 
     excluded = recipe["names"]["name_id_1_excludes"]
     named_ok = family in names.get(16, "") and excluded not in names.get(1, "")
     checks.append(_check(f"{style}-name", "PASS" if named_ok else "FAIL", names.get(4, "")))
-    upem = font["head"].unitsPerEm
+    copyright_ok = names.get(0) == _copyright_for(recipe)
+    checks.append(_check(
+        f"{style}-copyright", "PASS" if copyright_ok else "FAIL",
+        "素材の著作権表記と一致" if copyright_ok else "name ID 0 の素材の著作権表記が一致しません",
+    ))
+    class_def = font["GDEF"].table.GlyphClassDef if "GDEF" in font else None
+    classes = class_def.classDefs if class_def else {}
+    enclosing_bad = [
+        f"U+{code:04X}" for code, name in cmap.items()
+        if unicodedata.category(chr(code)) == "Me" and classes.get(name) != 3
+    ]
+    checks.append(_check(
+        f"{style}-enclosing-marks", "FAIL" if enclosing_bad else "PASS",
+        " ".join(enclosing_bad) if enclosing_bad else "GDEF mark class",
+    ))
+    head = font["head"]
+    timestamp_ok = head.created == head.modified == FONT_TIMESTAMP
+    checks.append(_check(
+        f"{style}-font-date", "PASS" if timestamp_ok else "FAIL",
+        "1970-01-01 UTC" if timestamp_ok else f"created {head.created} modified {head.modified}",
+    ))
+    upem = head.unitsPerEm
     checks.append(_weight_class_check(font, recipe, style))
     checks.extend(_layout_order_checks(font, style))
     checks.extend(_palt_source_checks(path, font, recipe, style))
@@ -167,12 +192,7 @@ def _face_checks(path, font, cmap, required, non_han, diff, source_uvs, recipe) 
         "PASS" if not digit_errors else "FAIL",
         digit_detail,
     ))
-    shaped = _shape(path, "か\u3099", {})
-    checks.append(_check(
-        f"{style}-ccmp",
-        "PASS" if len(shaped[0]) == 1 else "FAIL",
-        str(len(shaped[0])),
-    ))
+    checks.append(_ccmp_check(path, style))
     mkmk_on = _shape(path, "e\u031b\u031b", {})
     mkmk_off = _shape(path, "e\u031b\u031b", {"mkmk": False})
     mkmk_moved = (
@@ -712,11 +732,12 @@ def _count_check(name: str, counts: dict, samples: list[str]) -> dict:
     return _check(name, status, detail)
 
 
-def _artifact_check(paths: list[Path]) -> dict:
-    report_path = BUILD / "build.json"
-    if not report_path.is_file():
-        return _check("artifacts", "FAIL", "build.json がありません")
-    report = json.loads(report_path.read_text(encoding="utf-8"))
+def _artifact_check(paths: list[Path], report: dict | None = None) -> dict:
+    if report is None:
+        report_path = BUILD / "build.json"
+        if not report_path.is_file():
+            return _check("artifacts", "FAIL", "build.json がありません")
+        report = json.loads(report_path.read_text(encoding="utf-8"))
     built = {item["style"]: item for item in report.get("faces") or []}
     found = {path.stem.split("-", 1)[1]: path for path in paths}
     if set(built) != set(found):
@@ -819,7 +840,10 @@ def ratio_from_bitmap(buffer, width: int, rows: int, pitch: int) -> float:
 
 
 def _shape(path: Path, text: str, features: dict):
-    data = Path(path).read_bytes()
+    return _shape_bytes(path.read_bytes(), text, features)
+
+
+def _shape_bytes(data: bytes, text: str, features: dict):
     face = hb.Face(data)
     font = hb.Font(face)
     font.scale = (face.upem, face.upem)
@@ -828,6 +852,24 @@ def _shape(path: Path, text: str, features: dict):
     buf.guess_segment_properties()
     hb.shape(font, buf, features)
     return buf.glyph_infos, buf.glyph_positions
+
+
+def _ccmp_check(path: Path, style: str) -> dict:
+    on, off = _ccmp_counts(path.read_bytes())
+    passed = (on, off) == (1, 2)
+    return _check(f"{style}-ccmp", "PASS" if passed else "FAIL", f"か＋半濁点 {on} / {off} (on/off)")
+
+
+_CCMP_SAMPLE = "か\u309a"
+
+
+def _ccmp_counts(data: bytes) -> tuple[int, int]:
+    # 「か」＋半濁点には NFC で合成される符号位置が無い。
+    counts = []
+    for enabled in (True, False):
+        glyphs, _ = _shape_bytes(data, _CCMP_SAMPLE, {"ccmp": enabled})
+        counts.append(-1 if any(glyph.codepoint == 0 for glyph in glyphs) else len(glyphs))
+    return counts[0], counts[1]
 
 
 def _woff_check(ttf: Path, font, style: str) -> dict:
@@ -844,23 +886,56 @@ def _woff_check(ttf: Path, font, style: str) -> dict:
     advances = {
         code: int(font["hmtx"].metrics[name][0]) for code, name in (font.getBestCmap() or {}).items()
     }
+    uvs_by_code = defaultdict(dict)
+    for code, selector, name in _uvs_entries(font):
+        uvs_by_code[code][selector] = name
+    ccmp_ok = False
+    ccmp_codes = set(map(ord, _CCMP_SAMPLE))
     bad = []
     for index, path in sorted(found.items()):
-        sliced = TTFont(path, lazy=True)
+        sliced = TTFont(path, lazy=True, recalcTimestamp=False)
         try:
             cmap = sliced.getBestCmap() or {}
             if set(cmap) != set(expected[index]):
                 bad.append(str(index))
                 continue
+            head = sliced["head"]
+            if head.created != FONT_TIMESTAMP or head.modified != FONT_TIMESTAMP:
+                bad.append(f"{index}:font-date")
+            expected_uvs = {(code, selector): name for code in cmap for selector, name in uvs_by_code[code].items()}
+            actual_uvs = {(code, selector): name for code, selector, name in _uvs_entries(sliced)}
+            if actual_uvs.keys() != expected_uvs.keys():
+                bad.append(f"{index}:UVS missing {len(expected_uvs.keys() - actual_uvs.keys())} extra {len(actual_uvs.keys() - expected_uvs.keys())}")
+            else:
+                for key, name in expected_uvs.items():
+                    if not _same_uvs_target(font, name, sliced, actual_uvs[key]):
+                        bad.append(f"{index}:UVS target U+{key[0]:04X}/U+{key[1]:04X}")
+                        break
             for code, name in cmap.items():
                 if int(sliced["hmtx"].metrics[name][0]) != advances[code]:
                     bad.append(f"{index}:U+{code:04X}")
                     break
+            if ccmp_codes <= cmap.keys():
+                sliced.flavor = None
+                buffer = BytesIO()
+                sliced.save(buffer)
+                ccmp_ok = _ccmp_counts(buffer.getvalue()) == (1, 2)
         finally:
             sliced.close()
+    if not ccmp_ok:
+        bad.append("ccmp")
     if bad:
         return _check(f"{style}-woff2", "FAIL", " ".join(bad[:8]))
     return _check(f"{style}-woff2", "PASS", f"{len(found)} 枚")
+
+
+def _same_uvs_target(font: TTFont, name: str | None, sliced: TTFont, slice_name: str | None) -> bool:
+    if name is None or slice_name is None:
+        return name is None and slice_name is None
+    if font["hmtx"][name] != sliced["hmtx"][slice_name]:
+        return False
+    glyf, slice_glyf = font["glyf"], sliced["glyf"]
+    return glyf[name].getCoordinates(glyf) == slice_glyf[slice_name].getCoordinates(slice_glyf)
 
 
 def _web_css_check(dist: Path, paths: list[Path]) -> dict:
@@ -871,13 +946,21 @@ def _web_css_check(dist: Path, paths: list[Path]) -> dict:
     if "font-display: swap;" not in text:
         return _check("web-css", "FAIL", "font-display が swap ではありません")
     rules = parse_css(text)
-    by_file: dict[tuple[str, int], set[int]] = {}
+    by_file = {}
     for rule in rules:
-        style, index = parse_slice_name(Path(rule["file"]).name)
-        by_file[(style, index)] = set(rule["unicodes"])
-        if not (dist / "web" / Path(rule["file"]).name).is_file():
+        try:
+            style, index = parse_slice_name(rule["file"])
+        except ValueError:
+            return _check("web-css", "FAIL", f"無効な切片名: {rule['file']}")
+        if rule["file"] != f"RitsuSansUIJP-{style}.{index}.woff2":
+            return _check("web-css", "FAIL", f"無効な切片名: {rule['file']}")
+        if (style, index) in by_file:
+            return _check("web-css", "FAIL", f"規則が重複: {rule['file']}")
+        by_file[(style, index)] = (rule["weight"], set(rule["unicodes"]))
+        if not (dist / "web" / rule["file"]).is_file():
             return _check("web-css", "FAIL", f"無い {rule['file']}")
     bad = []
+    expected_index = {}
     for path in paths:
         style = path.stem.split("-", 1)[1]
         font = TTFont(path, lazy=True)
@@ -887,18 +970,33 @@ def _web_css_check(dist: Path, paths: list[Path]) -> dict:
         finally:
             font.close()
         assigned = assign_slices(codes)
+        expected_index[style] = {
+            "weight": weight,
+            "slices": [
+                {"index": index, "file": f"RitsuSansUIJP-{style}.{index}.woff2", "unicodes": unicodes}
+                for index, unicodes in assigned
+            ],
+        }
         seen: set[int] = set()
         for index, unicodes in assigned:
-            got = by_file.get((style, index))
-            if got != set(unicodes):
+            got = by_file.pop((style, index), None)
+            if got != (weight, set(unicodes)):
                 bad.append(f"{style}.{index}")
                 continue
+            if seen.intersection(unicodes):
+                bad.append(f"{style}.{index}-overlap")
             seen.update(unicodes)
-            rule_weights = {rule["weight"] for rule in rules if Path(rule["file"]).name == f"RitsuSansUIJP-{style}.{index}.woff2"}
-            if rule_weights != {weight}:
-                bad.append(f"{style}.{index}-weight")
         if seen != codes:
             bad.append(style)
+    if by_file:
+        bad.append("余分な CSS 規則")
+    index_path = dist / "web/index.json"
+    try:
+        index_data = json.loads(index_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return _check("web-css", "FAIL", "Web インデックスが読めません")
+    if index_data != expected_index:
+        bad.append("Web インデックスの割当")
     if bad:
         return _check("web-css", "FAIL", " ".join(bad[:8]))
     return _check("web-css", "PASS", f"{len(rules)} 枚")
@@ -917,16 +1015,16 @@ def _feature_tags(font) -> list[tuple[str, str]]:
 def _uvs(font) -> set[tuple[int, int, int | None]]:
     """UVS の行き先をグリフ ID で比べる。post format 3 では名前が保存されない。"""
     gids = {name: index for index, name in enumerate(font.getGlyphOrder())}
-    found = set()
+    return {(code, selector, gids[name] if name is not None else None) for code, selector, name in _uvs_entries(font)}
+
+
+def _uvs_entries(font):
     for table in font["cmap"].tables:
         if table.format != 14:
             continue
-        for base, records in table.uvsDict.items():
-            for record in records:
-                selector = record[0] if not hasattr(record, "varSelector") else record.varSelector
-                name = record[1] if not hasattr(record, "glyphName") else record.glyphName
-                found.add((int(base), int(selector), None if name is None else gids.get(name)))
-    return found
+        for selector, records in table.uvsDict.items():
+            for base, name in records:
+                yield int(base), int(selector), name
 
 
 def _needs_ink(code: int) -> bool:

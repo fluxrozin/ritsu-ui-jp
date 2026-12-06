@@ -23,7 +23,7 @@ uv run ritsu-ui-jp audit
 uv run ritsu-ui-jp package
 ```
 
-`fetch` は `configs/sources.lock.toml` のハッシュを確認し、無いファイルだけ取得する。`build` は `configs/recipe.toml` を読み、`dist/` に TTF を、`web/` に unicode-range で割った WOFF2 と CSS を書く。`validate` の結果は `build/validation.json`。`audit` はその記録を `audit/index.html` に写し、送り、数字、結合、地域、カーニング、縦書き、ウェイト、行間の組版を検査の下に置く。TTF は測り直さない。`package` は同じ出力先に `OFL.txt` と `SHA256SUMS` を書く。
+`fetch` は `configs/sources.lock.toml` のハッシュを確認し、無いファイルだけ取得する。`build` は `configs/recipe.toml` を読み、`dist/` に TTF を、`dist/web/` に unicode-range で割った WOFF2 と CSS を書く。`validate` の結果は `build/validation.json`。`audit` はその記録を `audit/index.html` に写し、送り、数字、結合、地域、カーニング、縦書き、ウェイト、行間の組版を検査の下に置く。`package` は内部検査後に、対象の TTF・Web ファイル、配布用 README、ライセンス、`SHA256SUMS` をまとめた `build/RitsuSansUIJP-candidate.zip` を作る。外部検査は [生成・検証仕様](docs/build-spec.md) を参照する。
 
 送りや素材パスは `configs/recipe.toml` で変える。処理の種類を未知の値にすると、ビルドは止める。
 
@@ -33,6 +33,6 @@ uv run ritsu-ui-jp package
 uv run ritsu-ui-jp repro
 ```
 
-2026-12-02 の結果は `configs/repro-2026-12-02.md`。`build/repro-a` と `build/repro-b` の TTF、WOFF2、CSS、`index.json` は一致し、`dist/` の同じファイルとも同じだった。
+現行試作のクリーンビルドと検査結果は [2026-12-06 の検証記録](configs/verification-2026-12-06.md) にある。旧試作の結果は [2026-12-02 の記録](configs/repro-2026-12-02.md) を参照。
 
 生成したフォントは OS へインストールしない。Windows、Android、iOS ではまだ確認していない。
